@@ -4,8 +4,7 @@
   "version": "0.1.0",
   "workspaces": [
     "server",
-    "web",
-    "middleware"
+    "web"
   ],
   "scripts": {
     "dev:server": "npm -w server run dev",

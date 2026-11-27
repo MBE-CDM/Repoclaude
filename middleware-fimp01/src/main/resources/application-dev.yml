@@ -1,0 +1,12 @@
+# Environnement DEV – valeurs non secrètes ; secrets fournis par variables d'environnement / coffre.
+fimp01:
+  infocentre:
+    url: ${INFOCENTRE_URL:jdbc:oracle:thin:@//infocentre.dev.eqdom.local:1521/INFOC}
+  batch-csv:
+    sftp:
+      host: ${HUB_SFTP_HOST:sftp.hub-paiement.dev.local}
+  rest:
+    url-base: ${HUB_API_URL:https://api.hub-paiement.dev.local}
+spring:
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq.dev.eqdom.local}

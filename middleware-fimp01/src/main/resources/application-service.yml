@@ -1,0 +1,4 @@
+# Profil « service » : expose les endpoints d'exploitation et actuator (lancement manuel, redépôt, état).
+spring.main.web-application-type: servlet
+fimp01.cli.actif: false
+server.port: ${FIMP01_PORT:8085}

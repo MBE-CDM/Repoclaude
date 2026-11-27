@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Console des flux</title>
+  <link rel="stylesheet" href="console.css">
+</head>
+<body>
+  <header class="barre">
+    <div class="titre">Middleware EQDOM <span class="sous">· console de test des flux</span></div>
+    <div class="actions">
+      <span class="info">Systèmes cibles simulés : rien n'est envoyé</span>
+      <label class="btn primaire">Importer une fiche (.docx)
+        <input type="file" id="fichier-fiche" accept=".docx" hidden>
+      </label>
+    </div>
+  </header>
+  <div class="page">
+    <aside class="liste">
+      <div class="liste-titre">Flux</div>
+      <div id="liste-flux"></div>
+      <div class="aide">Un flux = une fiche unitaire. Ajoutez une fiche avec « Importer » : le pattern est détecté à partir des contrats d'interface CI-A / CI-B.</div>
+    </aside>
+    <main id="principal">
+      <div class="vide">Choisissez un flux à gauche, ou importez une nouvelle fiche.</div>
+    </main>
+  </div>
+  <script src="console.js"></script>
+</body>
+</html>

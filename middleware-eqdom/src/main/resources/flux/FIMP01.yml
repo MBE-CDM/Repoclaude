@@ -1,0 +1,109 @@
+code: FIMP01
+libelle: Intégration des impayés
+version: v0.1
+fiche: Fiche_Unitaire_FIMP-01_Integration_Impayes_v0.1.docx
+statut: VALIDE
+pattern:
+  entree: SQL
+  sortie: BATCH_CSV
+  cardinalite: "N lignes → 1 photo (fichier)"
+  description: "Le middleware extrait par SQL les impayés arrêtés à J-1 dans l'Infocentre (CI-IMP-A) et dépose la photo complète en un fichier CSV SFTP pour le Hub (CI-IMP-B). Exécution de production : job Spring Batch FIMP01 du même projet."
+
+entree:
+  type: SQL
+  mode: batch quotidien à J, lancé par l'ordonnanceur
+  endpoint: "JDBC Infocentre (lecture seule) · STAPCNT + référentiels contrat / tiers · DATEXT = J-1, CODSOC ∈ liste"
+  # Middleware passe-plat : une ligne non conforme est transmise et journalisée (E003 / E004), jamais rejetée.
+  politiqueAnomalie: TRANSMETTRE
+
+sortie:
+  type: BATCH_CSV
+  mode: asynchrone, dépôt atomique .tmp → .csv
+  endpoint: "sftp://hub-paiement/in/impayes"
+  fichier:
+    nom: "impayes_{@dateArrete|format(yyyyMMdd)}.csv"
+    separateur: ";"
+    finDeLigne: CRLF
+    entete: true
+
+mapping:
+  - { cible: id_impaye, modele: "{NUMCNT|sansZerosTete}-{NUMECH|sansZerosTete}-{TYPECH}", obligatoire: true }
+  - { cible: numero_echeance, modele: "ECH-{DATECH|sousChaine(0,4)}-{NUMECH|sansZerosTete|completerGauche(4,0)}", obligatoire: true }
+  - { cible: numero_contrat, source: NUMCNT, transformations: [sansZerosTete], obligatoire: true }
+  - { cible: dossier, source: DOSSIER, obligatoire: true }
+  - { cible: montant_initial_echeance, source: MNTIMP, transformations: ["diviser(1000)", "decimal(2)"], obligatoire: true }
+  - { cible: montant_deja_paye, source: MNTREG, transformations: ["diviser(1000)", "decimal(2)"], obligatoire: true }
+  - { cible: montant_restant_du, source: RSTRGL, transformations: ["diviser(1000)", "decimal(2)"], obligatoire: true }
+  - { cible: date_echeance, source: DATECH, transformations: ["date(yyyyMMdd,yyyy-MM-dd)"], obligatoire: true }
+  - { cible: nb_jours_impaye, source: DATEXT, transformations: ["joursDepuis(DATECH,yyyyMMdd)"], obligatoire: true }
+  - { cible: date_premier_impaye, source: DATIMP, transformations: ["date(yyyyMMdd,yyyy-MM-dd)"], obligatoire: true }
+  - { cible: statut_impaye, source: RSTRGL, transformations: ["statutImpaye(MNTREG,RSTRGL)"], obligatoire: true, description: "Extension FIMP-01 (§ 7)" }
+  - { cible: type_impaye, source: TYPECH, transformations: ["siEgal(DDT,ATYPEC)", "transco(typeImpaye)"], obligatoire: true }
+  - { cible: type_produit, source: CODE_PRODUIT, transformations: ["transco(produit)"], obligatoire: true }
+  - { cible: client_nom, source: NOM, condition: "$Client_type != MORAL", obligatoireSi: "$Client_type == PHYSIQUE" }
+  - { cible: client_prenom, source: PRENOM, condition: "$Client_type != MORAL", obligatoireSi: "$Client_type == PHYSIQUE" }
+  - { cible: client_rs, source: RAISON_SOCIALE, condition: "$Client_type != PHYSIQUE", obligatoireSi: "$Client_type == MORAL" }
+  - { cible: Client_type, source: NATURE_PERSONNE, transformations: ["transco(naturePersonne)"], obligatoire: true }
+  - { cible: client_cin, source: CIN, obligatoire: true }
+  - { cible: client_rc, source: RC, condition: "$Client_type != PHYSIQUE", obligatoireSi: "$Client_type == MORAL" }
+  - { cible: client_centre_rc, source: CENTRE_RC, condition: "$Client_type != PHYSIQUE", obligatoireSi: "$Client_type == MORAL" }
+  - { cible: rib_principal_client, source: RIB_PRINCIPAL, obligatoire: true }
+  - { cible: email, source: EMAIL, obligatoire: true }
+  - { cible: telephone, source: TELEPHONE, transformations: ["telephoneInternational(+212)"], obligatoire: true }
+  - { cible: code_agent_commercial, source: CODE_AGENT, obligatoire: true }
+  - { cible: agence_origine_contrat, source: AGENCE_ORIGINE, obligatoire: true }
+  - { cible: date_signature_contrat, source: DATE_SIGNATURE, transformations: ["date(yyyyMMdd,yyyy-MM-dd)"], obligatoire: true }
+  - { cible: rib, source: RIB_PRELEVEMENT, obligatoire: true }
+
+transcos:
+  typeImpaye: { ECH: ECHEANCE, FIR: INTERET, FRS: FRAIS, APU: AUTRE }
+  naturePersonne: { PP: PHYSIQUE, PM: MORAL }
+  produit: { CA: AUTO }
+
+codesErreur: { structure: E001, obligatoire: E003, format: E003, transco: E004 }
+
+erreurs:
+  - { code: FIMP01-E001, niveau: Extraction, cause: "Infocentre non chargé, indisponible ou erreur SQL", traitement: "Retry puis arrêt sans dépôt, alerte", rejeu: "Relance du job sur la même date" }
+  - { code: FIMP01-E002, niveau: Extraction, cause: "Extraction sans ligne", traitement: "Aucun fichier déposé, alerte", rejeu: "Relance après analyse" }
+  - { code: FIMP01-E003, niveau: Ligne, cause: "Champ obligatoire absent ou structure non conforme", traitement: "Ligne transmise, journalisée", rejeu: "Correction à la source" }
+  - { code: FIMP01-E004, niveau: Ligne, cause: "Valeur absente d'une table de correspondance", traitement: "Ligne transmise sans valeur, journalisée", rejeu: "Après mise à jour de la table" }
+  - { code: FIMP01-E005, niveau: Fichier, cause: "Échec de génération du fichier", traitement: "Retry, alerte", rejeu: "Régénération" }
+  - { code: FIMP01-E006, niveau: Fichier, cause: "SFTP du Hub indisponible ou dépôt refusé", traitement: "3 tentatives, alerte ; fichier conservé", rejeu: "Redépôt à l'identique" }
+  - { code: FIMP01-E007, niveau: Hub, cause: "Lignes rejetées par le Hub", traitement: "Fichier d'erreurs récupéré et journalisé", rejeu: "Correction à la source" }
+
+champsSensibles: [client_nom, client_prenom, client_rs, client_cin, client_rc, rib_principal_client, rib, email, telephone]
+
+exemples:
+  - nom: Exemple de la fiche (§ 6)
+    origine: "fiche – lignes du résultat SQL (CI-IMP-A) au format JSON ; nom / prénom « Doe » / « John » comme dans la sortie attendue"
+    options: { dateTraitement: "2025-01-25T07:00:00", dateArrete: "2025-01-24" }
+    entree: |
+      [ { "CODSOC": "EQD", "NUMCNT": "000000000998877", "DATECH": "20250114", "NUMECH": "0000001", "CODDEV": "MAD",
+          "MNTIMP": "000000000001000000", "MNTREG": "000000000000200000", "RSTRGL": "000000000000800000",
+          "DATIMP": "20250114", "TYPECH": "ECH", "ATYPEC": null, "DATEXT": "20250124",
+          "DOSSIER": "DOS-01", "CODE_PRODUIT": "CA", "CODE_AGENT": "AG001", "AGENCE_ORIGINE": "AGENCE_CASA",
+          "DATE_SIGNATURE": "20240501", "RIB_PRELEVEMENT": "123456789012345678901234",
+          "NATURE_PERSONNE": "PP", "NOM": "Doe", "PRENOM": "John", "RAISON_SOCIALE": null, "CIN": "AB123456",
+          "RC": null, "CENTRE_RC": null, "EMAIL": "mohamed@email.com", "TELEPHONE": "0600000000",
+          "RIB_PRINCIPAL": "123456789012345678901234" } ]
+    sortiesAttendues:
+      - sortie: fichier
+        contenu: |
+          id_impaye;numero_echeance;numero_contrat;dossier;montant_initial_echeance;montant_deja_paye;montant_restant_du;date_echeance;nb_jours_impaye;date_premier_impaye;statut_impaye;type_impaye;type_produit;client_nom;client_prenom;client_rs;Client_type;client_cin;client_rc;client_centre_rc;rib_principal_client;email;telephone;code_agent_commercial;agence_origine_contrat;date_signature_contrat;rib
+          998877-1-ECH;ECH-2025-0001;998877;DOS-01;1000.00;200.00;800.00;2025-01-14;10;2025-01-14;PARTIEL_PAYE;ECHEANCE;AUTO;Doe;John;;PHYSIQUE;AB123456;;;123456789012345678901234;mohamed@email.com;+212600000000;AG001;AGENCE_CASA;2024-05-01;123456789012345678901234
+  - nom: Personne morale et déchéance du terme
+    origine: scénarios AT-02 et AT-04 de la fiche
+    options: { dateTraitement: "2025-01-25T07:00:00", dateArrete: "2025-01-24" }
+    entree: |
+      [ { "CODSOC": "EQD", "NUMCNT": "000000000002002", "DATECH": "20240915", "NUMECH": "0000012", "CODDEV": "MAD",
+          "MNTIMP": "000000000002500555", "MNTREG": "000000000000000000", "RSTRGL": "000000000002500555",
+          "DATIMP": "20240915", "TYPECH": "DDT", "ATYPEC": "ECH", "DATEXT": "20250124",
+          "DOSSIER": "DOS-2002", "CODE_PRODUIT": "CA", "CODE_AGENT": "AG002", "AGENCE_ORIGINE": "AGENCE_RABAT",
+          "DATE_SIGNATURE": "20240301", "RIB_PRELEVEMENT": "999988887777666655554444",
+          "NATURE_PERSONNE": "PM", "NOM": null, "PRENOM": null, "RAISON_SOCIALE": "ACME SARL", "CIN": "BE998877",
+          "RC": "RC4455", "CENTRE_RC": "CASA", "EMAIL": "contact@acme.ma", "TELEPHONE": "0522000000",
+          "RIB_PRINCIPAL": "111122223333444455556666" } ]
+
+notes:
+  - "Colonne 28 (PO-01) retirée par décision projet."
+  - "Production : job Spring Batch FIMP01 (extraction en streaming, dépôt SFTP/CFT, retours du Hub) ; cette définition sert au test et à la documentation."

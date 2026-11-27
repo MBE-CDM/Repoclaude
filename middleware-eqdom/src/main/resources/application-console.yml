@@ -1,0 +1,17 @@
+# Profil « console » : console web de test des flux (systèmes cibles simulés, rien n'est envoyé).
+# Lancement : ./mvnw spring-boot:run -Dspring-boot.run.profiles=console  puis  http://localhost:8090/console/
+spring:
+  main.web-application-type: servlet
+  servlet.multipart: { max-file-size: 20MB, max-request-size: 20MB }
+server:
+  port: ${CONSOLE_PORT:8090}
+  address: ${CONSOLE_ADRESSE:127.0.0.1}   # console de test : accessible uniquement depuis le poste
+middleware:
+  flux.repertoire: ${MIDDLEWARE_FLUX:flux-importes}   # flux ajoutés par l'import de nouvelles fiches
+fimp01:
+  cli.actif: false
+  # Valeurs factices : la console n'exécute pas le job FIMP01 de production.
+  infocentre: { url: "jdbc:h2:mem:infocentre-console", username: sa, password: "" }
+  batch-csv:
+    transport: CFT
+    cft: { part: CONSOLE, idf: CONSOLE }

@@ -1,0 +1,142 @@
+code: FPAY01
+libelle: Génération des prélèvements
+version: v0.3
+fiche: Fiche_Unitaire_INT-01_FPAY-01_Generation_Prelevements_v0.3.docx
+statut: VALIDE
+pattern:
+  entree: RABBITMQ_JSON
+  sortie: BATCH_CSV
+  cardinalite: "N messages → 1 lot"
+  description: "XLoan publie 1 message par échéance (CI-01-A) ; le middleware contrôle, mappe et regroupe en un lot CSV déposé en SFTP au cut-off (CI-01-B)."
+
+entree:
+  type: RABBITMQ_JSON
+  mode: asynchrone, consommation (prefetch), ACK après ajout au lot, NACK → DLQ
+  endpoint: "AMQPS 5671 · exchange paiement · routing key paiement.generation.prelevement · file paiement.generation.prelevement.queue · DLQ paiement.generation.prelevement.queue.dlq"
+  politiqueAnomalie: REJETER
+  cleDoublon: "{eventId} ; {directDebitId}"
+  champs:
+    - { nom: eventId, type: UUID, obligatoire: true }
+    - { nom: country, type: STRING, obligatoire: true, longueurMax: 2 }
+    - { nom: ProjectID, type: INTEGER, obligatoire: true }
+    - { nom: companyID, type: STRING, obligatoire: true, longueurMax: 20 }
+    - { nom: contractId, type: INTEGER, obligatoire: true }
+    - { nom: customerId, type: INTEGER, obligatoire: true }
+    - { nom: Maturity.duedate, type: DATE, format: yyyy-MM-dd, obligatoire: true }
+    - { nom: Iban, type: STRING, obligatoire: true, regex: "\\d{24}" }
+    - { nom: lastName, type: STRING, obligatoire: true, longueurMax: 100 }
+    - { nom: eventcode, type: STRING, obligatoire: true, longueurMax: 20 }
+    - { nom: postalAddress, type: STRING, obligatoire: true, longueurMax: 255 }
+    - { nom: maturityAmount, type: NUMBER, obligatoire: true }
+    - { nom: interestsAmount, type: NUMBER, obligatoire: false }
+    - { nom: directDebitId, type: INTEGER, obligatoire: true }
+    - { nom: presentationType, type: STRING, obligatoire: true, valeurs: [INITIAL] }
+    - { nom: dueDate, type: DATE, format: yyyy-MM-dd, obligatoire: true }
+    - { nom: contractType, type: STRING, obligatoire: true }
+
+sortie:
+  type: BATCH_CSV
+  mode: asynchrone, clôture du lot au cut-off ou manuelle
+  endpoint: "sftp://hub-paiement/in/fpay-01"
+  fichier:
+    nom: "FPAY01_LOT_{@dateTraitement|format(yyyyMMdd)}_{@dateTraitement|format(HHmmss)}_{@sequence}.csv"
+    separateur: ";"
+    finDeLigne: CRLF
+    entete: true
+    trailer: "TRAILER;{@nbLignes};{@somme.montant|decimal(2)};{@dateTraitement|format(dd/MM/yyyy)}"
+    semaphore: ".ok"
+
+mapping:
+  - { cible: origine, source: country, obligatoire: true }
+  - { cible: lot, source: ProjectID, obligatoire: true }
+  - { cible: entity, source: companyID, obligatoire: true }
+  - { cible: no_dossier, source: contractId, obligatoire: true }
+  - { cible: id_cli, source: customerId, obligatoire: true }
+  - { cible: echeance, source: Maturity.duedate, transformations: ["date(yyyy-MM-dd,dd/MM/yyyy)"], obligatoire: true }
+  - { cible: rib, source: Iban, obligatoire: true }
+  - { cible: titulaire_rib, source: lastName, obligatoire: true }
+  - { cible: nature, source: eventcode, obligatoire: true }
+  - { cible: nom_ras, source: lastName, obligatoire: true }
+  - { cible: adresse, source: postalAddress, obligatoire: true }
+  - { cible: montant, source: maturityAmount, transformations: ["decimal(2)"], obligatoire: true }
+  - { cible: int_retart, source: interestsAmount, transformations: ["defaut(0.00)", "decimal(2)"] }
+  - { cible: id_avis, source: directDebitId, obligatoire: true }
+  - { cible: statut, source: presentationType, obligatoire: true }
+  - { cible: date_valeur_exec, source: dueDate, transformations: ["date(yyyy-MM-dd,dd/MM/yyyy)"], obligatoire: true }
+  - { cible: typ_prd, source: contractType, transformations: ["transco(typeContrat)"], obligatoire: true }
+  - { cible: bq_client, source: Iban, transformations: ["sousChaine(0,3)"], obligatoire: true, description: "3 premiers caractères du RIB" }
+  - { cible: date_expir, source: dueDate, transformations: ["date(yyyy-MM-dd,dd/MM/yyyy)"], obligatoire: true }
+  - { cible: bq_recouv, description: "Vide – renseignée par le Hub" }
+  - { cible: date_envoi, modele: "{@dateTraitement|format(dd/MM/yyyy)}", description: "Date de génération du lot" }
+  - { cible: frais_dos, constante: "0.00" }
+  - { cible: enc_no_affect, description: "Vide à la remise" }
+  - { cible: num_tres, description: "Vide à la remise" }
+  - { cible: motif_rejet, description: "Vide à la remise" }
+
+transcos:
+  typeContrat:   # § 7 – Type contrat XLoan → code produit (PO : CP ou CP_SG pour 303 à 306)
+    "301": CA
+    "302": CM
+    "303": CP
+    "304": CP
+    "305": CP
+    "306": CP
+    "401": LA
+    "402": LA
+
+codesErreur: { structure: E001, obligatoire: E002, format: E003, transco: E004, doublon: E005, technique: E006, lot: E007, deploiement: E008, trailer: E009 }
+
+erreurs:
+  - { code: FPAY01-E001, niveau: Message, cause: "JSON invalide ou non conforme au schéma", traitement: "NACK → DLQ, sans retry", rejeu: "Après correction XLoan" }
+  - { code: FPAY01-E002, niveau: Message, cause: "Champ obligatoire absent", traitement: "NACK → DLQ, sans retry", rejeu: "Après correction XLoan" }
+  - { code: FPAY01-E003, niveau: Message, cause: "Type, longueur ou format invalide", traitement: "NACK → DLQ, sans retry", rejeu: "Après correction XLoan" }
+  - { code: FPAY01-E004, niveau: Message, cause: "contractType absent de la table de correspondance", traitement: "NACK → DLQ, sans retry", rejeu: "Après mise à jour de la table" }
+  - { code: FPAY01-E005, niveau: Message, cause: "Doublon technique (eventId ou id_avis déjà dans le lot)", traitement: "ACK, ligne non ajoutée, journalisé", rejeu: "Sans objet" }
+  - { code: FPAY01-E006, niveau: Message, cause: "Erreur technique (base, RabbitMQ, timeout)", traitement: "Retry 1 s / 3 s / 9 s puis DLQ", rejeu: "Automatique puis manuel" }
+  - { code: FPAY01-E007, niveau: Lot, cause: "Échec de génération du fichier", traitement: "Retry, alerte", rejeu: "Régénération du lot" }
+  - { code: FPAY01-E008, niveau: Lot, cause: "SFTP du Hub indisponible ou dépôt refusé", traitement: "3 tentatives, alerte ; fichier conservé", rejeu: "Redépôt à l'identique" }
+  - { code: FPAY01-E009, niveau: Lot, cause: "Trailer incohérent avec le lot en base", traitement: "Fichier non déposé, alerte", rejeu: "Régénération après analyse" }
+
+champsSensibles: [rib, titulaire_rib, nom_ras, adresse, id_cli]
+
+exemples:
+  - nom: Exemple de la fiche (§ 6)
+    origine: fiche
+    options: { dateTraitement: "2026-11-16T21:00:00", sequence: "001" }
+    entree: |
+      { "eventId": "550e8400-e29b-41d4-a716-446655440000", "eventType": "FPAY01_GENERATION_PRELEVEMENT",
+        "eventSource": "XLOAN", "occurredAt": "2026-11-16T20:15:00Z", "correlationId": "900012345", "version": "1.0",
+        "country": "MA", "ProjectID": 2026111601, "companyID": "EQDOM", "contractId": 4500123, "customerId": 778899,
+        "lastName": "EL ALAMI", "postalAddress": "12 RUE X CASABLANCA", "Iban": "007780000123456789012345",
+        "eventcode": "NAT01", "Maturity": { "duedate": "2026-11-20" }, "dueDate": "2026-11-20",
+        "maturityAmount": 1523.50, "interestsAmount": 0.00, "directDebitId": 900012345,
+        "presentationType": "INITIAL", "contractType": "303" }
+    sortiesAttendues:
+      - sortie: fichier
+        contenu: |
+          origine;lot;entity;no_dossier;id_cli;echeance;rib;titulaire_rib;nature;nom_ras;adresse;montant;int_retart;id_avis;statut;date_valeur_exec;typ_prd;bq_client;date_expir;bq_recouv;date_envoi;frais_dos;enc_no_affect;num_tres;motif_rejet
+          MA;2026111601;EQDOM;4500123;778899;20/11/2026;007780000123456789012345;EL ALAMI;NAT01;EL ALAMI;12 RUE X CASABLANCA;1523.50;0.00;900012345;INITIAL;20/11/2026;CP;007;20/11/2026;;16/11/2026;0.00;;;
+          TRAILER;1;1523.50;16/11/2026
+  - nom: Lot de 3 messages (doublon et contractType inconnu)
+    origine: scénarios RES-02 et RES-05 de la fiche
+    options: { dateTraitement: "2026-11-16T21:00:00", sequence: "002" }
+    entree: |
+      [
+        { "eventId": "550e8400-e29b-41d4-a716-446655440001", "country": "MA", "ProjectID": 2026111601, "companyID": "EQDOM",
+          "contractId": 4500124, "customerId": 778900, "lastName": "BENNANI", "postalAddress": "5 AV HASSAN II RABAT",
+          "Iban": "011780000123456789012345", "eventcode": "NAT01", "Maturity": { "duedate": "2026-11-20" }, "dueDate": "2026-11-20",
+          "maturityAmount": 800, "directDebitId": 900012346, "presentationType": "INITIAL", "contractType": "301" },
+        { "eventId": "550e8400-e29b-41d4-a716-446655440001", "country": "MA", "ProjectID": 2026111601, "companyID": "EQDOM",
+          "contractId": 4500124, "customerId": 778900, "lastName": "BENNANI", "postalAddress": "5 AV HASSAN II RABAT",
+          "Iban": "011780000123456789012345", "eventcode": "NAT01", "Maturity": { "duedate": "2026-11-20" }, "dueDate": "2026-11-20",
+          "maturityAmount": 800, "directDebitId": 900012346, "presentationType": "INITIAL", "contractType": "301" },
+        { "eventId": "550e8400-e29b-41d4-a716-446655440002", "country": "MA", "ProjectID": 2026111601, "companyID": "EQDOM",
+          "contractId": 4500125, "customerId": 778901, "lastName": "TAZI", "postalAddress": "9 RUE Y FES",
+          "Iban": "022780000123456789012345", "eventcode": "NAT01", "Maturity": { "duedate": "2026-11-20" }, "dueDate": "2026-11-20",
+          "maturityAmount": 650.5, "directDebitId": 900012347, "presentationType": "INITIAL", "contractType": "999" }
+      ]
+
+notes:
+  - "PO : heure(s) de cut-off du lot et répertoire SFTP du Hub."
+  - "PO : acquittement de lot par le Hub (oui / non, format)."
+  - "PO : code produit unique pour 303 à 306 (CP ou CP_SG) – CP retenu, conforme à l'exemple de la fiche."

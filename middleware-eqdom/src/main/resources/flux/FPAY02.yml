@@ -1,0 +1,291 @@
+code: FPAY02
+libelle: Sort des prélèvements
+version: v0.5
+fiche: Fiche_Unitaire_INT-01_FPAY-02_Sort_Prelevements_v0.5.docx
+statut: VALIDE
+pattern:
+  entree: BATCH_CSV
+  sortie: REST_JSON
+  cardinalite: "1 lot → N appels API"
+  description: "Le Hub dépose un lot CSV de sorts en SFTP (CI-02-A) ; le middleware contrôle le lot, l'éclate par banque et par sort et appelle l'API A1 de XLoan pour chaque ligne (CI-02-B), puis dépose un compte rendu pour le Hub."
+
+entree:
+  type: BATCH_CSV
+  mode: lot asynchrone, pris en charge au dépôt du sémaphore .ok
+  endpoint: "sftp://middleware/in/fpay-02 · FPAY02_SORT_LOT_<yyyyMMdd>_<HHmmss>_<seq>.csv + .ok"
+  politiqueAnomalie: REJETER
+  cleDoublon: "{id_avis}|{libelle_sort}|{date_reglement}|{montant}"
+  lot:
+    separateur: ";"
+    colonnes: [code_banque_recouv, id_avis, num_dossier, rib, montant, date_reglement, code_retour_bq, libelle_sort]
+    trailer: true
+    champSomme: montant
+  champs:
+    - { nom: code_banque_recouv, type: STRING, obligatoire: true, regex: "\\d{3}" }
+    - { nom: id_avis, type: STRING, obligatoire: true, regex: "\\d{1,12}" }
+    - { nom: num_dossier, type: STRING, obligatoire: false, longueurMax: 50 }
+    - { nom: rib, type: STRING, obligatoire: false, longueurMax: 24 }
+    - { nom: montant, type: STRING, obligatoire: true, regex: "\\d{16}" }
+    - { nom: date_reglement, type: DATE, format: yyyyMMdd, obligatoire: true }
+    - { nom: code_retour_bq, type: STRING, obligatoireSi: "libelle_sort == REJET", longueurMax: 3 }
+    - { nom: libelle_sort, type: STRING, obligatoire: true, longueurMax: 10 }
+
+sortie:
+  type: REST_JSON
+  mode: 1 appel synchrone par ligne, dans l'ordre du lot (éclatement banque puis sort)
+  endpoint: "https://xloan.eqdom.local"
+  etapes:
+    - nom: A1
+      methode: POST
+      chemin: "/api-a1/prelevements"
+      entetes:
+        Authorization: "Bearer <jeton OAuth2 Keycloak client FPAY-02>"
+        X-Correlation-Id: "{id_avis}"
+        Idempotency-Key: "{id_avis}|{libelle_sort}|{date_reglement}|{montant}"
+      corps:
+        - { cible: debitId, source: id_avis, type: INTEGER, obligatoire: true }
+        - { cible: companyId, constante: EQDOM }
+        - { cible: action, source: libelle_sort, transformations: ["transco(sortAction)"], obligatoire: true }
+        - { cible: statusCode, source: libelle_sort, transformations: ["transco(sortStatut)"] }
+        - { cible: rejectedReason, modele: "{code_banque_recouv}|{code_retour_bq}", transformations: ["transco(motifs)"], condition: "libelle_sort == REJET", description: "Code banque + motif banque → code Eqdom (CBS), seulement si REJET" }
+        - { cible: Paymentamount, source: montant, transformations: ["diviser(100)", "decimal(2)"], type: NUMBER, obligatoire: true }
+        - { cible: payementData, source: date_reglement, transformations: ["date(yyyyMMdd,yyyy-MM-dd)"], obligatoire: true }
+        - { cible: StatutDate, modele: "{@dateTraitement|horodatage()}" }
+      codes: { succes: [200, 409], rejet: [400, 404, 422], retry: [500, 502, 503, 504] }
+      codeRejet: E008
+      tentatives: 3
+      simulation: { statut: 200, corps: "" }
+  compteRendu:
+    nom: "FPAY02_CR_{@nomLot}"
+    separateur: ";"
+    finDeLigne: CRLF
+    entete: true
+    colonnes:
+      - { cible: num_ligne, modele: "{@numLigne}" }
+      - { cible: code_banque_recouv, source: code_banque_recouv }
+      - { cible: id_avis, source: id_avis }
+      - { cible: num_dossier, source: num_dossier }
+      - { cible: libelle_sort, source: libelle_sort }
+      - { cible: statut_traitement, modele: "{@statut}" }
+      - { cible: code_erreur, modele: "{@codeErreur}" }
+      - { cible: message, modele: "{@message}" }
+      - { cible: http_status, modele: "{@httpStatus}" }
+    trailer: "TRAILER;{@nbLignes};{@nbTRAITE};{@nbDOUBLON};{@nbREJETE};{@nbA_REJOUER}"
+
+transcos:
+  sortAction:   # table des sorts – libelle_sort → action
+    REUSSI: PAYMENT
+    REJET: STATUS
+    REMISE: STATUS
+    ANNULATION: STATUS
+  sortStatut:   # table des sorts – libelle_sort → statusCode
+    REUSSI: ""
+    REJET: IMP
+    REMISE: ENC
+    ANNULATION: ANN
+  motifs:  # table des motifs de rejet XLOAN / Hub (§ 7) : "<code banque>|<motif banque>" → code Eqdom (CBS)
+    "007|12": "003"
+    "007|13": "018"
+    "007|14": "002"
+    "007|15": "009"
+    "007|16": "012"
+    "007|17": "019"
+    "007|18": "010"
+    "007|19": "020"
+    "007|20": "001"
+    "007|31": "005"
+    "007|32": "008"
+    "007|33": "021"
+    "007|34": "006"
+    "007|35": "007"
+    "007|39": "022"
+    "007|70": "023"
+    "007|71": "024"
+    "007|72": "025"
+    "007|73": "006"
+    "007|74": "013"
+    "007|75": "026"
+    "007|76": "027"
+    "007|77": "028"
+    "007|78": "029"
+    "007|80": "046"
+    "007|90": "030"
+    "007|99": "011"
+    "007|A1": "031"
+    "007|A2": "032"
+    "007|A3": "033"
+    "007|A4": "034"
+    "007|A5": "035"
+    "007|A6": "036"
+    "007|A7": "037"
+    "007|A8": "003"
+    "007|A9": "038"
+    "007|B1": "013"
+    "007|B2": "005"
+    "007|B3": "005"
+    "007|B4": "039"
+    "007|B5": "040"
+    "007|B6": "041"
+    "007|001": "001"
+    "007|": "000"
+    "007|C1": "099"
+    "007|01": "101"
+    "007|C2": "022"
+    "011|000": "000"
+    "011|001": "003"
+    "011|002": "002"
+    "011|003": "009"
+    "011|004": "012"
+    "011|007": "007"
+    "011|008": "555"
+    "011|099": "099"
+    "011|022": "022"
+    "011|024": "048"
+    "011|025": "008"
+    "011|030": "016"
+    "011|031": "015"
+    "011|032": "032"
+    "011|033": "047"
+    "011|034": "032"
+    "011|035": "035"
+    "011|023": "004"
+    "011|005": "008"
+    "013|000": "000"
+    "013|001": "003"
+    "013|002": "002"
+    "013|003": "009"
+    "013|005": "010"
+    "013|007": "006"
+    "013|008": "007"
+    "013|099": "011"
+    "013|020": "017"
+    "013|022": "001"
+    "013|025": "008"
+    "013|032": "005"
+    "013|034": "006"
+    "013|004": "003"
+    "021|000": "000"
+    "021|002": "002"
+    "021|003": "009"
+    "021|004": "012"
+    "021|007": "006"
+    "021|008": "007"
+    "021|022": "001"
+    "021|025": "008"
+    "021|030": "016"
+    "021|031": "015"
+    "021|032": "005"
+    "021|033": "015"
+    "021|034": "005"
+    "021|035": "013"
+    "021|099": "014"
+    "021|100": "047"
+    "021|001": "003"
+    "021|999": "001"
+    "022|001": "003"
+    "022|004": "012"
+    "022|006": "011"
+    "022|007": "006"
+    "022|008": "007"
+    "022|009": "004"
+    "022|010": "013"
+    "022|011": "011"
+    "022|012": "011"
+    "022|SI": "001"
+    "022|MD": "045"
+    "022|002": "002"
+    "022|016": "016"
+    "022|000": "000"
+    "022|022": "022"
+    "022|032": "032"
+    "022|035": "035"
+    "022|025": "008"
+    "022|099": "014"
+    "022|104": "104"
+    "022|005": "005"
+    "022|013": "555"
+    "022|014": "001"
+    "022|015": "557"
+    "022|017": "055"
+    "022|018": "559"
+    "022|030": "023"
+    "022|031": "015"
+    "022|033": "056"
+    "022|034": "032"
+    "040|000": "000"
+    "040|001": "003"
+    "040|002": "002"
+    "040|003": "009"
+    "040|004": "012"
+    "040|007": "007"
+    "040|008": "555"
+    "040|022": "022"
+    "040|025": "008"
+    "040|030": "016"
+    "040|031": "015"
+    "040|032": "032"
+    "040|033": "051"
+    "040|034": "104"
+    "040|035": "035"
+    "040|067": "050"
+    "040|099": "099"
+    "040|100": "100"
+    "350|00": "000"
+    "350|12": "003"
+    "350|14": "004"
+    "350|20": "001"
+    "350|012": "003"
+    "350|014": "003"
+    "350|003": "012"
+    "350|004": "004"
+    "350|": "004"
+
+codesErreur: { structure: E001, trailer: E002, obligatoire: E004, format: E005, transco: E006, doublon: E007, technique: E009 }
+
+erreurs:
+  - { code: FPAY02-E001, niveau: Lot, cause: "Fichier illisible, encodage ou entête non conforme", traitement: "Lot → /rejet, compte rendu « lot rejeté », alerte", rejeu: "Nouveau dépôt Hub" }
+  - { code: FPAY02-E002, niveau: Lot, cause: "Trailer absent ou incohérent", traitement: "Lot → /rejet, compte rendu « lot rejeté », alerte", rejeu: "Nouveau dépôt Hub" }
+  - { code: FPAY02-E003, niveau: Lot, cause: "Lot déjà traité (nom ou empreinte)", traitement: "Lot ignoré, alerte", rejeu: "Sans objet" }
+  - { code: FPAY02-E004, niveau: Ligne, cause: "Nombre de colonnes incorrect ou champ obligatoire absent", traitement: "Ligne REJETE", rejeu: "Après correction Hub" }
+  - { code: FPAY02-E005, niveau: Ligne, cause: "Type, longueur ou format invalide", traitement: "Ligne REJETE", rejeu: "Après correction Hub" }
+  - { code: FPAY02-E006, niveau: Ligne, cause: "Valeur absente de la table des sorts ou de la table des motifs", traitement: "Ligne REJETE", rejeu: "Après mise à jour de la table" }
+  - { code: FPAY02-E007, niveau: Ligne, cause: "Doublon dans le lot", traitement: "Ligne DOUBLON, ignorée", rejeu: "Sans objet" }
+  - { code: FPAY02-E008, niveau: Ligne, cause: "Rejet XLoan 400 / 404 / 422", traitement: "Ligne REJETE, message XLoan au compte rendu", rejeu: "Après analyse XLoan" }
+  - { code: FPAY02-E009, niveau: Ligne, cause: "XLoan indisponible, 5xx ou timeout après retries", traitement: "Ligne A_REJOUER, alerte", rejeu: "Relance du lot" }
+  - { code: FPAY02-E010, niveau: Lot, cause: "Authentification refusée (401 / 403)", traitement: "Traitement suspendu, lignes restantes A_REJOUER, alerte", rejeu: "Relance après correction" }
+
+champsSensibles: [rib, num_dossier]
+
+exemples:
+  - nom: Exemple de la fiche (§ 6)
+    origine: fiche
+    options: { dateTraitement: "2026-11-16T18:05:12", nomLot: "FPAY02_SORT_LOT_20261116_180000_001.csv" }
+    entree: |
+      code_banque_recouv;id_avis;num_dossier;rib;montant;date_reglement;code_retour_bq;libelle_sort
+      007;900012345;4500123;007780000123456789012345;0000000000152350;20261115;20;REJET
+      011;900012346;4500124;011780000123456789012345;0000000000080000;20261115;000;REUSSI
+      TRAILER;2;0000000000232350;20261116
+    sortiesAttendues:
+      - sortie: "A1#1"
+        contenu: |
+          { "debitId": 900012345, "companyId": "EQDOM", "action": "STATUS", "statusCode": "IMP",
+            "rejectedReason": "001", "Paymentamount": 1523.50, "payementData": "2026-11-15",
+            "StatutDate": "2026-11-16T18:05:12Z" }
+      - sortie: "A1#1:Idempotency-Key"
+        contenu: "900012345|REJET|20261115|0000000000152350"
+  - nom: Lot avec doublon, motif hors table et trailer faux
+    origine: scénarios RES-01 et RES-03 de la fiche
+    options: { dateTraitement: "2026-11-16T18:05:12", nomLot: "FPAY02_SORT_LOT_20261116_190000_002.csv" }
+    entree: |
+      code_banque_recouv;id_avis;num_dossier;rib;montant;date_reglement;code_retour_bq;libelle_sort
+      007;900012345;4500123;007780000123456789012345;0000000000152350;20261115;20;REJET
+      007;900012345;4500123;007780000123456789012345;0000000000152350;20261115;20;REJET
+      022;900012350;4500130;022780000123456789012345;0000000000050000;20261115;ZZ;REJET
+      021;900012351;4500131;021780000123456789012345;0000000000070000;20261115;000;REUSSI
+      TRAILER;4;0000000000424350;20261116
+
+notes:
+  - "PO (OPEN) : endpoint de l'API A1 et noms définitifs Paymentamount / payementData."
+  - "PO : valeurs de libelle_sort produites par le Hub (REMISE et ANNULATION présentes ?)."
+  - "Table des motifs : 2 doublons contradictoires dans la fiche pour la banque 350 (motif vide → 004 ou 003 ; motif 00 → 000 ou 004) – première valeur retenue, à arbitrer."
+  - "Règle de la fiche : pour 007 et 350, un motif vide vaut succès (présent dans la table des motifs)."

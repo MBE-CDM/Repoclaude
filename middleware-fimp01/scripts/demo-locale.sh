@@ -25,7 +25,7 @@ INSERT INTO STAPCNT VALUES (202501,'EQD',2002,20241201,13,'MAD',120000,120000,12
 SQL
 
 echo "==> 2/4 Construction du jar (si absent)"
-[ -f "$JAR" ] || mvn -q -B package -DskipTests
+[ -f "$JAR" ] || ./mvnw -q -B package -DskipTests
 
 echo "==> 3/4 Lancement du job pour la date d'arrêté 2025-01-24"
 rm -rf "$DEMO"; mkdir -p "$DEMO/hub" "$DEMO/recv" "$DEMO/travail"

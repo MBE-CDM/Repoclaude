@@ -20,6 +20,7 @@ sortie:
   type: BATCH_CSV
   mode: asynchrone, dépôt atomique .tmp → .csv
   endpoint: "sftp://hub-paiement/in/impayes"
+  repertoire: /in/impayes
   fichier:
     nom: "impayes_{@dateArrete|format(yyyyMMdd)}.csv"
     separateur: ";"

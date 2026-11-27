@@ -14,6 +14,7 @@ entree:
   mode: asynchrone, consommation (prefetch), ACK après ajout au lot, NACK → DLQ
   endpoint: "AMQPS 5671 · exchange paiement · routing key paiement.representation.prelevement · file paiement.representation.prelevement.queue · DLQ paiement.representation.prelevement.queue.dlq"
   politiqueAnomalie: REJETER
+  amqp: { exchange: paiement, routingKey: paiement.representation.prelevement, queue: paiement.representation.prelevement.queue, dlx: paiement.representation.prelevement.dlx, dlq: paiement.representation.prelevement.queue.dlq, prefetch: 10 }
   cleDoublon: "{eventId} ; {directDebitId}"
   champs:
     - { nom: eventId, type: UUID, obligatoire: true }
@@ -38,6 +39,7 @@ sortie:
   type: BATCH_CSV
   mode: asynchrone, clôture du lot au cut-off ou manuelle
   endpoint: "sftp://hub-paiement/in/fpay-05"
+  repertoire: /in/fpay-05
   fichier:
     nom: "FPAY05_LOT_{@dateTraitement|format(yyyyMMdd)}_{@dateTraitement|format(HHmmss)}_{@sequence}.csv"
     separateur: ";"

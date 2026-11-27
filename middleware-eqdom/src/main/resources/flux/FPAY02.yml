@@ -14,6 +14,7 @@ entree:
   mode: lot asynchrone, pris en charge au dépôt du sémaphore .ok
   endpoint: "sftp://middleware/in/fpay-02 · FPAY02_SORT_LOT_<yyyyMMdd>_<HHmmss>_<seq>.csv + .ok"
   politiqueAnomalie: REJETER
+  repertoire: /in/fpay-02
   cleDoublon: "{id_avis}|{libelle_sort}|{date_reglement}|{montant}"
   lot:
     separateur: ";"
@@ -34,6 +35,7 @@ sortie:
   type: REST_JSON
   mode: 1 appel synchrone par ligne, dans l'ordre du lot (éclatement banque puis sort)
   endpoint: "https://xloan.eqdom.local"
+  repertoire: /out/fpay-02
   etapes:
     - nom: A1
       methode: POST
@@ -57,6 +59,7 @@ sortie:
       simulation: { statut: 200, corps: "" }
   compteRendu:
     nom: "FPAY02_CR_{@nomLot}"
+    semaphore: ".ok"
     separateur: ";"
     finDeLigne: CRLF
     entete: true

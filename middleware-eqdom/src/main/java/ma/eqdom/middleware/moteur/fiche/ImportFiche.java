@@ -109,8 +109,10 @@ public final class ImportFiche {
 
         var def = new DefinitionFlux(code, libelle, version, nomFichier, "BROUILLON",
                 new DefinitionFlux.Pattern(entree, sortie, cardinalite, description.isEmpty() ? null : description.split("\n")[0]),
-                new DefinitionFlux.Entree(entree, ciA == null ? null : ciA.transport(), null, lot, champs.isEmpty() ? null : champs, null, "REJETER"),
-                new DefinitionFlux.Sortie(sortie, ciB == null ? null : ciB.transport(), null, fichier, etapes.isEmpty() ? null : etapes, null, null),
+                new DefinitionFlux.Entree(entree, ciA == null ? null : ciA.transport(), null, lot, champs.isEmpty() ? null : champs, null, "REJETER",
+                        entree == Connecteur.RABBITMQ_JSON ? amqp(ciA) : null, entree == Connecteur.BATCH_CSV || entree == Connecteur.REST_JSON ? chemin(ciA) : null),
+                new DefinitionFlux.Sortie(sortie, ciB == null ? null : ciB.transport(), null, fichier, etapes.isEmpty() ? null : etapes, null, null,
+                        sortie == Connecteur.BATCH_CSV ? chemin(ciB) : null),
                 mapping.isEmpty() ? null : mapping, transcos.isEmpty() ? null : transcos, codes, erreurs.isEmpty() ? null : erreurs,
                 sensibles.isEmpty() ? null : sensibles, exemples.isEmpty() ? null : exemples, notes);
         Map<String, Integer> stats = new LinkedHashMap<>();
@@ -386,6 +388,32 @@ public final class ImportFiche {
         m.put("X-Correlation-Id", "{correlationId}");
         m.put("Idempotency-Key", "TODO");
         return m;
+    }
+
+    /* ---------------- Topologie des connecteurs ---------------- */
+
+    /** Exchange, routing key, file, DLX et DLQ lus dans le § 5 (ou la ligne CI-A) de la fiche. */
+    private DefinitionFlux.Amqp amqp(ContratInterface ci) {
+        String t = texteComplet();
+        String ex = trouver(t, "[ÉE]change\\s*:\\s*([\\w.-]+)"), rk = trouver(t, "Routing Key\\s*:\\s*([\\w.-]+)"),
+                q = trouver(t, "Queue\\s*:\\s*([\\w.-]+)"), dlx = trouver(t, "DLX\\s*:\\s*([\\w.-]+)"), dlq = trouver(t, "DLQ\\s*:\\s*([\\w.-]+)");
+        if (ci != null) {
+            if (ex == null) ex = trouver(ci.transport(), "exchange\\s+([\\w.-]+)");
+            if (rk == null) rk = trouver(ci.transport(), "routing key\\s+([\\w.-]+)");
+            if (q == null) q = trouver(ci.transport(), "file\\s+([\\w.-]+)");
+        }
+        if (q == null) avertissements.add("File RabbitMQ du connecteur non trouvée dans la fiche : à renseigner (entree.amqp.queue).");
+        return new DefinitionFlux.Amqp(ex, rk, q, dlx, dlq == null && q != null ? q + ".dlq" : dlq, 10);
+    }
+
+    /** Répertoire ou chemin d'API cité dans le transport d'un contrat (ex. /in/fpay-01, /fpay06/v1/paiements-recus). */
+    private static String chemin(ContratInterface ci) {
+        return ci == null ? null : trouver(ci.transport(), "(/[\\w./{}-]+)");
+    }
+
+    private static String trouver(String texte, String regex) {
+        Matcher m = Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(texte == null ? "" : texte);
+        return m.find() ? m.group(1) : null;
     }
 
     /* ---------------- Lot / fichier ---------------- */

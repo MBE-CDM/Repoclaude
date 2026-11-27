@@ -49,7 +49,16 @@ public record DefinitionFlux(
                          /** Modèle de la clé de doublon / d'idempotence (ex. {eventId}). */
                          String cleDoublon,
                          /** REJETER : l'unité non conforme est rejetée ; TRANSMETTRE : transmise et journalisée (passe-plat). */
-                         String politiqueAnomalie) {}
+                         String politiqueAnomalie,
+                         /** RABBITMQ_JSON : topologie de la fiche (listener du connecteur). */
+                         Amqp amqp,
+                         /** BATCH_CSV / REST_JSON : répertoire surveillé ou chemin de l'API exposée par le middleware. */
+                         String repertoire) {}
+
+    /** Topologie RabbitMQ d'un flux entrant (§ 5 de la fiche). */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Amqp(String exchange, String routingKey, String queue, String dlx, String dlq, Integer prefetch) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -70,7 +79,9 @@ public record DefinitionFlux(
                          /** Compte rendu renvoyé à l'émetteur (ex. FPAY-02). */
                          Fichier compteRendu,
                          /** Réponse du middleware quand il expose une API (ex. FPAY-06). */
-                         ReponseExposee reponse) {}
+                         ReponseExposee reponse,
+                         /** BATCH_CSV : répertoire de dépôt chez le destinataire (ex. /in/fpay-01) ; compte rendu : répertoire de retour. */
+                         String repertoire) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)

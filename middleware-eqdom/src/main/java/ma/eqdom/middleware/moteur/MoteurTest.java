@@ -76,69 +76,10 @@ public class MoteurTest {
         r.etape("Réception " + def.entree().type(), "OK", unites.size() + " unité(s) reçue(s)" + (def.entree().endpoint() == null ? "" : " sur " + def.entree().endpoint()));
 
         List<Map<String, String>> lignesAcceptees = new ArrayList<>();
-        List<Contexte> contextesAcceptes = new ArrayList<>();
         Set<String> cles = new HashSet<>();
         boolean transmettre = "TRANSMETTRE".equalsIgnoreCase(def.entree().politiqueAnomalie());
 
-        for (UniteEntree u : unites) {
-            ResultatTest.Unite res = new ResultatTest.Unite();
-            res.numero = u.numero();
-            r.unites.add(res);
-            Contexte ctx = contexte(u);
-            if (u.erreurStructure() != null) {
-                rejeter(res, def.entree().type() == Connecteur.BATCH_CSV ? Categorie.OBLIGATOIRE : Categorie.STRUCTURE, u.erreurStructure());
-                ctx.variable("statut", "REJETE").variable("codeErreur", res.code).variable("message", res.message);
-                compteRendu(u, ctx, res);
-                continue;
-            }
-
-            // 1. Contrôles du contrat d'entrée (CI-A)
-            List<ResultatTest.Anomalie> controles = controler(u.donnees(), ctx);
-            // 2. Doublon technique
-            if (def.entree().cleDoublon() != null) {
-                // Plusieurs clés possibles séparées par « ; » (ex. FPAY-01 : eventId ; id_avis dans le lot)
-                String doublon = null;
-                for (String modeleCle : def.entree().cleDoublon().split("\\s*;\\s*")) {
-                    String cle = Modele.evaluer(modeleCle, ctx);
-                    if (res.identifiant == null) res.identifiant = cle;
-                    if (!cle.isEmpty() && !cles.add(modeleCle + "=" + cle) && doublon == null) doublon = cle;
-                }
-                String cle = doublon;
-                if (cle != null) {
-                    res.statut = "DOUBLON"; res.code = code(Categorie.DOUBLON); res.message = "doublon technique (" + cle + ") : non ajouté, acquitté et journalisé";
-                    ctx.variable("statut", "DOUBLON").variable("codeErreur", res.code).variable("message", res.message);
-                    compteRendu(u, ctx, res);
-                    continue;
-                }
-            }
-            if (!controles.isEmpty() && !transmettre) {
-                res.anomalies.addAll(controles);
-                res.statut = "REJETE"; res.code = controles.get(0).code(); res.message = controles.get(0).message();
-                ctx.variable("statut", "REJETE").variable("codeErreur", res.code).variable("message", res.message);
-                compteRendu(u, ctx, res);
-                continue;
-            }
-            res.anomalies.addAll(controles);
-
-            // 3. Mapping (sorties fichier / message) ou enchaînement d'API
-            if (def.sortie().type() == Connecteur.REST_JSON) {
-                appelsApi(u, ctx, res, transmettre);
-                compteRendu(u, ctx, res);
-                continue;
-            }
-            Evaluateur ev = new Evaluateur(def.mapping(), ctx);
-            Map<String, String> ligne = ev.evaluerTout();
-            res.trace.addAll(ev.trace());
-            for (Evaluateur.Anomalie a : ev.anomalies()) res.anomalies.add(new ResultatTest.Anomalie(code(a.categorie()), a.champ(), a.message()));
-            if (!res.anomalies.isEmpty() && !transmettre) {
-                res.statut = "REJETE"; res.code = res.anomalies.get(0).code(); res.message = res.anomalies.get(0).message();
-                continue;
-            }
-            res.statut = res.anomalies.isEmpty() ? "ACCEPTE" : "TRANSMIS_AVEC_ANOMALIES";
-            if (res.identifiant == null) res.identifiant = ligne.values().stream().findFirst().orElse("");
-            lignesAcceptees.add(ligne);
-            contextesAcceptes.add(ctx);
-        }
+        for (UniteEntree u : unites) r.unites.add(traiterUnite(u, cles::add, transmettre, lignesAcceptees));
         long rejets = r.unites.stream().filter(u -> "REJETE".equals(u.statut)).count();
         long doublons = r.unites.stream().filter(u -> "DOUBLON".equals(u.statut)).count();
         r.etape("Contrôles techniques et mapping", rejets > 0 ? "PARTIEL" : "OK",
@@ -156,6 +97,116 @@ public class MoteurTest {
         compteurs();
         comparer();
         return r;
+    }
+
+
+    /** Traite une unité : contrôles du contrat, doublon, mapping. Une ligne conforme est ajoutée à lignesAcceptees. */
+    private ResultatTest.Unite traiterUnite(UniteEntree u, java.util.function.Predicate<String> nouvelleCle, boolean transmettre, List<Map<String, String>> lignesAcceptees) {
+        ResultatTest.Unite res = new ResultatTest.Unite();
+        res.numero = u.numero();
+        Contexte ctx = contexte(u);
+        if (u.erreurStructure() != null) {
+            rejeter(res, def.entree().type() == Connecteur.BATCH_CSV ? Categorie.OBLIGATOIRE : Categorie.STRUCTURE, u.erreurStructure());
+            ctx.variable("statut", "REJETE").variable("codeErreur", res.code).variable("message", res.message);
+            compteRendu(u, ctx, res);
+            return res;
+        }
+
+        // 1. Contrôles du contrat d'entrée (CI-A)
+        List<ResultatTest.Anomalie> controles = controler(u.donnees(), ctx);
+        // 2. Doublon technique
+        if (def.entree().cleDoublon() != null) {
+            // Plusieurs clés possibles séparées par « ; » (ex. FPAY-01 : eventId ; id_avis dans le lot)
+            String doublon = null;
+            for (String modeleCle : def.entree().cleDoublon().split("\\s*;\\s*")) {
+                String cle = Modele.evaluer(modeleCle, ctx);
+                if (res.identifiant == null) res.identifiant = cle;
+                if (!cle.isEmpty() && !nouvelleCle.test(modeleCle + "=" + cle) && doublon == null) doublon = cle;
+            }
+            String cle = doublon;
+            if (cle != null) {
+                res.statut = "DOUBLON"; res.code = code(Categorie.DOUBLON); res.message = "doublon technique (" + cle + ") : non ajouté, acquitté et journalisé";
+                ctx.variable("statut", "DOUBLON").variable("codeErreur", res.code).variable("message", res.message);
+                compteRendu(u, ctx, res);
+                return res;
+            }
+        }
+        if (!controles.isEmpty() && !transmettre) {
+            res.anomalies.addAll(controles);
+            res.statut = "REJETE"; res.code = controles.get(0).code(); res.message = controles.get(0).message();
+            ctx.variable("statut", "REJETE").variable("codeErreur", res.code).variable("message", res.message);
+            compteRendu(u, ctx, res);
+            return res;
+        }
+        res.anomalies.addAll(controles);
+
+        // 3. Mapping (sorties fichier / message) ou enchaînement d'API
+        if (def.sortie().type() == Connecteur.REST_JSON) {
+            appelsApi(u, ctx, res, transmettre);
+            compteRendu(u, ctx, res);
+            return res;
+        }
+        Evaluateur ev = new Evaluateur(def.mapping(), ctx);
+        Map<String, String> ligne = ev.evaluerTout();
+        res.trace.addAll(ev.trace());
+        for (Evaluateur.Anomalie a : ev.anomalies()) res.anomalies.add(new ResultatTest.Anomalie(code(a.categorie()), a.champ(), a.message()));
+        if (!res.anomalies.isEmpty() && !transmettre) {
+            res.statut = "REJETE"; res.code = res.anomalies.get(0).code(); res.message = res.anomalies.get(0).message();
+            return res;
+        }
+        res.statut = res.anomalies.isEmpty() ? "ACCEPTE" : "TRANSMIS_AVEC_ANOMALIES";
+        if (res.identifiant == null) res.identifiant = ligne.values().stream().findFirst().orElse("");
+        lignesAcceptees.add(ligne);
+        return res;
+    }
+
+    /* ---------------- API utilisée par les connecteurs réels (runtime) ---------------- */
+
+    /** Résultat du traitement d'un message reçu : unité (statut, code de la fiche) et ligne de sortie si conforme. */
+    public record Traitement(ResultatTest.Unite unite, Map<String, String> ligne) {}
+
+    /**
+     * Traite un message unitaire reçu par un connecteur (RabbitMQ, API) avec exactement les mêmes contrôles et le même
+     * mapping que la console. nouvelleCle : registre persistant des clés de doublon (renvoie false si déjà vue).
+     */
+    public Traitement traiterMessage(String texte, int numero, java.util.function.Predicate<String> nouvelleCle) {
+        List<UniteEntree> l;
+        try { l = lireJson(texte); }
+        catch (ErreurTransformation e) {
+            ResultatTest.Unite u = new ResultatTest.Unite();
+            u.numero = numero;
+            rejeter(u, Categorie.STRUCTURE, e.getMessage());
+            return new Traitement(u, null);
+        }
+        if (l.size() != 1) {
+            ResultatTest.Unite u = new ResultatTest.Unite();
+            u.numero = numero;
+            rejeter(u, Categorie.STRUCTURE, "un message doit contenir un seul objet JSON");
+            return new Traitement(u, null);
+        }
+        UniteEntree ue = new UniteEntree(numero, l.get(0).donnees(), l.get(0).erreurStructure());
+        List<Map<String, String>> lignes = new ArrayList<>();
+        ResultatTest.Unite res = traiterUnite(ue, nouvelleCle, "TRANSMETTRE".equalsIgnoreCase(def.entree().politiqueAnomalie()), lignes);
+        return new Traitement(res, lignes.isEmpty() ? null : lignes.get(0));
+    }
+
+    /** Fichier lot généré (nom, contenu, sémaphore) et totaux de contrôle du trailer. */
+    public record FichierLot(String nom, String contenu, String semaphore, int lignes, String sommeMontant) {}
+
+    /** Génère le fichier lot d'un flux à partir des lignes mappées (entête, lignes, trailer), comme la console. */
+    public static FichierLot genererLot(DefinitionFlux def, List<Map<String, String>> lignes, LocalDateTime date, String sequence) {
+        Map<String, String> o = new java.util.HashMap<>();
+        o.put("dateTraitement", date.toString());
+        o.put("sequence", sequence);
+        MoteurTest m = new MoteurTest(def, o);
+        m.fichierLot(lignes);
+        ResultatTest.Sortie f = m.r.sorties.stream().filter(x -> x.nom.equals("fichier")).findFirst().orElse(null);
+        if (f == null) return null;
+        String nom = f.destination.substring(f.destination.lastIndexOf('/') + 1);
+        String sem = def.sortie().fichier().semaphore() == null ? null : semaphore(nom, def.sortie().fichier().semaphore());
+        BigDecimal somme = BigDecimal.ZERO;
+        for (Map<String, String> l : lignes) { String v = l.getOrDefault("montant", ""); if (v.matches("-?\\d+(\\.\\d+)?")) somme = somme.add(new BigDecimal(v)); }
+        return new FichierLot(nom, f.contenu, sem, lignes.size(), somme.toPlainString());
     }
 
     /* ---------------- Réception (CI-A) ---------------- */

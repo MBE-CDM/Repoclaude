@@ -15,8 +15,9 @@ async function api(methode, chemin, corps, type = 'application/json') {
   else if (corps !== undefined) { opt.headers['Content-Type'] = type; opt.body = type === 'application/json' ? JSON.stringify(corps) : corps; }
   const r = await fetch(API + chemin, opt);
   const t = await r.text();
-  const d = t ? JSON.parse(t) : null;
-  if (!r.ok) throw new Error(d?.erreur || `HTTP ${r.status}`);
+  let d = null;
+  try { d = t ? JSON.parse(t) : null; } catch { d = t; }
+  if (!r.ok) throw new Error(d?.erreur || d?.message || `HTTP ${r.status}`);
   return d;
 }
 
@@ -56,11 +57,12 @@ function afficher() {
       <div class="maillon"><div class="t">CI-B · ${esc(lib(p.sortie))} <span class="puce">${esc(MODE[p.sortie] || '')}</span></div><div class="d">${esc(d.sortie?.endpoint || '')}</div></div>
     </div>
     <div class="onglets">
-      ${['tester:Tester', 'fiche:Fiche du flux', 'yaml:Définition YAML'].map(o => { const [k, t] = o.split(':'); return `<button data-o="${k}" class="${etat.onglet === k ? 'actif' : ''}">${t}</button>`; }).join('')}
+      ${['tester:Tester', 'connecteur:Connecteur', 'fiche:Fiche du flux', 'yaml:Définition YAML'].map(o => { const [k, t] = o.split(':'); return `<button data-o="${k}" class="${etat.onglet === k ? 'actif' : ''}">${t}</button>`; }).join('')}
     </div>
     <div id="contenu"></div>`;
   document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => { etat.onglet = b.dataset.o; afficher(); });
-  ({ tester: ongletTester, fiche: ongletFiche, yaml: ongletYaml })[etat.onglet]();
+  arreterRafraichissement();
+  ({ tester: ongletTester, connecteur: ongletConnecteur, fiche: ongletFiche, yaml: ongletYaml })[etat.onglet]();
 }
 
 /* ---------------- Onglet Tester ---------------- */
@@ -248,3 +250,97 @@ $('#fichier-fiche').onchange = async ev => {
 
 chargerListe().then(() => { if (etat.flux.length) ouvrir(etat.flux[0].code); })
   .catch(e => { $('#principal').innerHTML = `<div class="alerte ko">Console indisponible : ${esc(e.message)}</div>`; });
+
+/* ---------------- Connecteurs (listener par flux) ---------------- */
+let minuterie = null;
+function arreterRafraichissement() { if (minuterie) clearInterval(minuterie); minuterie = null; }
+const ETATS = { DEMARRE: 'ok', ARRETE: 'att', ERREUR: 'ko', NON_PILOTABLE: '' };
+const LIBC = { recus: 'reçus', acceptes: 'acceptés', rejetes: 'rejetés', doublons: 'doublons', erreursTechniques: 'erreurs techniques', lotsDeposes: 'fichiers déposés', echecsDepot: 'échecs de dépôt' };
+const heure = t => t ? new Date(t).toLocaleString('fr-FR') : '—';
+
+function ongletConnecteur() {
+  $('#contenu').innerHTML = '<div id="cx">Chargement…</div>';
+  rafraichirConnecteur();
+  minuterie = setInterval(() => { if (!document.querySelector('#cx textarea:focus')) rafraichirConnecteur(true); }, 3000);
+}
+
+async function rafraichirConnecteur(silencieux) {
+  try { dessinerConnecteur(await api('GET', '/connecteurs/' + encodeURIComponent(etat.code))); }
+  catch (e) { if (!silencieux) $('#cx').innerHTML = `<div class="alerte ko">${esc(e.message)}</div>`; }
+}
+
+function exempleInjection(c) {
+  const ex = (etat.def.exemples || [])[0];
+  return ex ? ex.entree : '';
+}
+
+function dessinerConnecteur(c) {
+  const cx = $('#cx'); if (!cx) return;
+  const saisie = $('#cx-entree')?.value;
+  const pilotable = c.etat !== 'NON_PILOTABLE';
+  const action = { 'Listener RabbitMQ': 'Publier sur la file (comme XLoan)', 'Répertoire surveillé (lot + .ok)': 'Déposer le lot + .ok', 'API exposée (synchrone)': 'Appeler l’API' }[c.typeListener];
+  const lot = c.lotEnCours;
+  cx.innerHTML = `
+    <div class="panneau">
+      <div class="ligne" style="justify-content:space-between">
+        <div class="ligne">${puce(c.typeListener, 'cx')}${puce(c.etat, ETATS[c.etat])}</div>
+        <div class="ligne">${pilotable ? (c.etat === 'DEMARRE' ? '<button class="btn" id="cx-arreter">Arrêter le listener</button>' : '<button class="btn primaire" id="cx-demarrer">Démarrer le listener</button>') : ''}</div>
+      </div>
+      <div style="margin-top:8px"><code>${esc(c.listener)}</code></div>
+      ${c.erreur ? `<div class="alerte ko">${esc(c.erreur)}</div>` : ''}
+      <div class="compteurs">${Object.entries(c.compteurs).map(([k, v]) => `<div><b>${v}</b><span>${esc(LIBC[k] || k)}</span></div>`).join('')}
+        ${c.fileEnAttente !== undefined ? `<div><b>${c.fileEnAttente < 0 ? '—' : c.fileEnAttente}</b><span>en file</span></div><div class="${c.dlq > 0 ? 'ko-txt' : ''}"><b>${c.dlq < 0 ? '—' : c.dlq}</b><span>en DLQ</span></div>` : ''}
+      </div>
+    </div>
+    ${lot ? `<div class="panneau">
+      <div class="ligne" style="justify-content:space-between"><h2 style="margin:0">Lot en cours</h2><button class="btn primaire" id="cx-cloturer" ${lot.lignes ? '' : 'disabled'}>Clôturer et déposer</button></div>
+      <div class="ligne" style="margin-top:8px">${puce(lot.lignes + ' ligne(s)', lot.lignes ? 'cx' : '')}<span>somme ${esc(lot.somme)}</span><span class="doux">depuis ${esc(heure(lot.depuis))}</span>
+      <span class="doux">cut-off : ${esc(lot.cutoff || 'manuel')}</span></div>
+      <div class="doux" style="margin-top:4px">Dépôt : ${esc(lot.depot)}</div>
+    </div>` : ''}
+    ${pilotable ? `<div class="panneau">
+      <h2 style="margin-top:0">Injecter une entrée de test par le vrai canal</h2>
+      <div class="doux" style="margin-bottom:6px">${c.typeListener === 'Listener RabbitMQ' ? 'Un tableau JSON est publié en un message par objet.' : c.typeListener.startsWith('Répertoire') ? 'Le lot est déposé dans le répertoire surveillé avec son sémaphore .ok, puis traité ; le compte rendu est déposé pour l’émetteur.' : 'La requête est envoyée à l’API exposée ; la réponse HTTP s’affiche ci-dessous.'}</div>
+      <textarea id="cx-entree" style="min-height:140px"></textarea>
+      <div class="ligne" style="margin-top:8px">
+        ${c.typeListener.startsWith('Répertoire') ? '<input id="cx-nom" placeholder="nom du lot (ex. SORT_20261127_001.csv)" style="min-width:280px">' : ''}
+        <button class="btn primaire" id="cx-injecter" ${c.etat === 'ERREUR' ? 'disabled' : ''}>${esc(action || 'Envoyer')}</button>
+        ${c.fileEnAttente !== undefined ? '<button class="btn" id="cx-dlq">Lire et vider la DLQ</button>' : ''}
+      </div>
+      <div id="cx-retour"></div>
+    </div>` : `<div class="alerte">Flux batch : pas de listener. Le job est lancé par l'ordonnanceur ; utilisez l'onglet Tester pour vérifier le mapping.</div>`}
+    <div class="panneau"><h2 style="margin-top:0">Fichiers déposés</h2>
+      ${c.lots.length ? `<div class="defile"><table><tr><th>Fichier</th><th>Lignes</th><th>Somme</th><th>Statut</th><th>Clôturé</th><th>Destination</th><th></th></tr>
+      ${c.lots.map(l => `<tr><td><a href="#" data-voir="${esc(l.nom)}">${esc(l.nom)}</a></td><td>${l.lignes}</td><td>${esc(l.somme)}</td><td>${puce(l.statut, l.statut === 'DEPOSE' ? 'ok' : 'ko')}${l.erreur ? `<div class="ko-txt">${esc(l.erreur)}</div>` : ''}</td><td>${esc(heure(l.clotureLe))}</td><td class="doux">${esc(l.destination || '')}</td>
+        <td>${l.statut !== 'DEPOSE' ? `<button class="btn" data-redeposer="${esc(l.nom)}">Redéposer</button>` : ''}</td></tr>`).join('')}</table></div>` : '<div class="doux">Aucun fichier.</div>'}
+      <pre id="cx-fichier" hidden></pre>
+    </div>
+    <div class="panneau"><h2 style="margin-top:0">Journal</h2>
+      <div class="defile"><table><tr><th>Heure</th><th>Type</th><th>Statut</th><th>Identifiant</th><th>Code</th><th>Détail</th></tr>
+      ${c.journal.map(e => `<tr><td class="doux">${esc(new Date(e.horodatage).toLocaleTimeString('fr-FR'))}</td><td>${esc(e.type)}</td><td>${puce(e.statut, e.statut === 'DEPOSE' || e.statut === 'DEMARRE' ? 'ok' : e.statut === 'ERREUR' || e.statut === 'IGNORE' ? 'ko' : e.statut)}</td><td>${esc(e.identifiant || '')}</td><td>${esc(e.code || '')}</td><td>${esc(e.message || '')}</td></tr>`).join('')}</table></div>
+    </div>`;
+  const t = $('#cx-entree'); if (t) t.value = saisie ?? exempleInjection(c);
+  const act = async (chemin, apres) => { try { const r = await api('POST', '/connecteurs/' + encodeURIComponent(c.code) + chemin); if (apres) apres(r); rafraichirConnecteur(); } catch (e) { alert(e.message); rafraichirConnecteur(); } };
+  $('#cx-demarrer') && ($('#cx-demarrer').onclick = () => act('/demarrer'));
+  $('#cx-arreter') && ($('#cx-arreter').onclick = () => act('/arreter'));
+  $('#cx-cloturer') && ($('#cx-cloturer').onclick = () => act('/cloturer'));
+  document.querySelectorAll('[data-redeposer]').forEach(b => b.onclick = () => act('/lots/' + encodeURIComponent(b.dataset.redeposer) + '/redeposer'));
+  document.querySelectorAll('[data-voir]').forEach(a => a.onclick = async ev => {
+    ev.preventDefault();
+    const r = await fetch(API + '/connecteurs/' + encodeURIComponent(c.code) + '/lots/' + encodeURIComponent(a.dataset.voir));
+    const p = $('#cx-fichier'); p.hidden = false; p.textContent = await r.text();
+  });
+  $('#cx-dlq') && ($('#cx-dlq').onclick = async () => {
+    try { const l = await api('POST', '/connecteurs/' + encodeURIComponent(c.code) + '/dlq/vider');
+      $('#cx-retour').innerHTML = `<h2>DLQ : ${l.length} message(s) retiré(s)</h2>` + l.map(m => `<pre>${esc(m)}</pre>`).join(''); rafraichirConnecteur(); }
+    catch (e) { alert(e.message); }
+  });
+  $('#cx-injecter') && ($('#cx-injecter').onclick = async () => {
+    const nom = $('#cx-nom')?.value || '';
+    try {
+      const r = await api('POST', '/connecteurs/' + encodeURIComponent(c.code) + '/injecter' + (nom ? '?nom=' + encodeURIComponent(nom) : ''), $('#cx-entree').value, 'text/plain');
+      dessinerConnecteur(r.connecteur);
+      $('#cx-retour').innerHTML = `<div class="alerte" style="background:var(--ok-fond);color:var(--ok)">${esc(r.resultat)}</div>` + (r.reponse ? `<pre>${esc(r.reponse)}</pre>` : '') + (c.typeListener === 'Listener RabbitMQ' ? '<div class="doux">Les messages sont consommés de façon asynchrone : les compteurs se mettent à jour automatiquement.</div>' : '');
+    } catch (e) { $('#cx-retour').innerHTML = `<div class="alerte ko">${esc(e.message)}</div>`; }
+  });
+}

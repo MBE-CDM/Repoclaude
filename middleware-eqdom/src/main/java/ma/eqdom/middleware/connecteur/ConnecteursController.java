@@ -18,7 +18,23 @@ import java.util.Map;
 public class ConnecteursController {
     private final GestionnaireConnecteurs g;
 
-    public ConnecteursController(GestionnaireConnecteurs g) { this.g = g; }
+    private final org.springframework.beans.factory.ObjectProvider<org.springframework.amqp.rabbit.connection.ConnectionFactory> rabbit;
+
+    public ConnecteursController(GestionnaireConnecteurs g, org.springframework.beans.factory.ObjectProvider<org.springframework.amqp.rabbit.connection.ConnectionFactory> rabbit) {
+        this.g = g; this.rabbit = rabbit;
+    }
+
+    /** État de la connexion au broker RabbitMQ (affiché dans la console). */
+    @GetMapping("/console/api/rabbitmq")
+    public Map<String, Object> rabbitmq() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        var cf = rabbit.getIfAvailable();
+        if (cf == null) { m.put("connecte", false); m.put("erreur", "aucune configuration RabbitMQ"); return m; }
+        m.put("adresse", cf.getHost() + ":" + cf.getPort() + " vhost " + cf.getVirtualHost() + " (utilisateur " + cf.getUsername() + ")");
+        try { cf.createConnection().close(); m.put("connecte", true); }
+        catch (Exception e) { m.put("connecte", false); m.put("erreur", ConnecteurRabbitMq.racine(e)); }
+        return m;
+    }
 
     private ConnecteurFlux c(String code) {
         return g.get(code).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "connecteur inconnu : " + code));
@@ -66,11 +82,19 @@ public class ConnecteursController {
         ConnecteurFlux x = c(code);
         Map<String, Object> m = new LinkedHashMap<>();
         if (x instanceof ConnecteurRabbitMq r) {
-                var n = ma.eqdom.middleware.moteur.MoteurTest.JSON.readTree(corps);
+                com.fasterxml.jackson.databind.JsonNode n;
+                try { n = ma.eqdom.middleware.moteur.MoteurTest.JSON.readTree(corps); }
+                catch (Exception e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "JSON invalide : " + e.getMessage()); }
                 int i = 0;
-                if (n.isArray()) for (var e : n) { r.publier(e.toString()); i++; }
-                else { r.publier(corps); i = 1; }
-                m.put("resultat", i + " message(s) publié(s) sur " + x.listener());
+                try {
+                    if (n.isArray()) for (var e : n) { r.publier(e.toString()); i++; }
+                    else { r.publier(corps); i = 1; }
+                } catch (Exception e) {
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "RabbitMQ injoignable (" + rabbitmq().get("adresse") + ") : " + ConnecteurRabbitMq.racine(e));
+                }
+                m.put("resultat", i + " message(s) publié(s) sur l'exchange " + r.definition().entree().amqp().exchange() + " (routing key " + r.definition().entree().amqp().routingKey() + ") → file " + r.definition().entree().amqp().queue()
+                        + (x.etat() == ConnecteurFlux.Etat.DEMARRE ? ". Le listener est démarré : il les consomme aussitôt (la file se vide, voir les compteurs et le journal)."
+                                                                   : ". Le listener est arrêté : les messages restent dans la file jusqu'au démarrage."));
         } else if (x instanceof ConnecteurRepertoire d) {
                 if (x.etat() != ConnecteurFlux.Etat.DEMARRE) throw new ResponseStatusException(HttpStatus.CONFLICT, "démarrer le connecteur avant de déposer un lot");
                 String f = d.deposerTest(nom == null || nom.isBlank() ? "LOT_TEST_" + System.currentTimeMillis() + ".csv" : nom, corps);

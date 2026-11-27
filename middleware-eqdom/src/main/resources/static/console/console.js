@@ -89,7 +89,10 @@ function ongletTester() {
             <td><input data-corps="${esc(e.nom)}" value="${esc(e.simulation?.corps || '')}" style="width:100%"></td></tr>`).join('')}
           </tbody></table>
           <div class="doux" style="font-size:12px;margin-top:4px">Succès ${esc(JSON.stringify(etapes[0].codes?.succes || []))} · rejet sans retry ${esc(JSON.stringify(etapes[0].codes?.rejet || []))} · retry ${esc(JSON.stringify(etapes[0].codes?.retry || []))}. Pour un lot : statuts par ligne séparés par des virgules (ex. 200,422,503) dans une option <code>reponse.${esc(etapes[0].nom)}</code>.</div>` : ''}
-        <div style="margin-top:12px"><button class="btn primaire" id="executer">▶ Exécuter le test</button></div>
+        <div class="ligne" style="margin-top:12px"><button class="btn primaire" id="executer">▶ Exécuter le test (simulé)</button>
+          ${d.entree?.type === 'RABBITMQ_JSON' ? '<button class="btn" id="publier-rmq">Publier dans RabbitMQ (comme XLoan)</button>' : ''}</div>
+        <div class="doux" style="font-size:12px;margin-top:4px">« Exécuter le test » simule tout et n'envoie rien.${d.entree?.type === 'RABBITMQ_JSON' ? ' « Publier dans RabbitMQ » envoie réellement les messages sur la file de la fiche (un message par objet du tableau) ; suivez-les dans l\u2019onglet Connecteur.' : ''}</div>
+        <div id="retour-rmq"></div>
       </div>
     </div>
     <div id="resultat"></div>`;
@@ -104,6 +107,14 @@ function ongletTester() {
   $('#exemple').onchange = choisir;
   $('#ajout-option').onclick = () => $('#options').insertAdjacentHTML('beforeend', ligneOption('', ''));
   $('#executer').onclick = executer;
+  $('#publier-rmq') && ($('#publier-rmq').onclick = async () => {
+    const b = $('#publier-rmq'); b.disabled = true;
+    try {
+      const r = await api('POST', '/connecteurs/' + encodeURIComponent(etat.code) + '/injecter', $('#entree').value, 'text/plain');
+      $('#retour-rmq').innerHTML = `<div class="alerte" style="background:var(--ok-fond);color:var(--ok)">${esc(r.resultat)}</div>`;
+    } catch (e) { $('#retour-rmq').innerHTML = `<div class="alerte ko">${esc(e.message)}</div>`; }
+    finally { b.disabled = false; etatRabbit(); }
+  });
   choisir();
   if (etat.resultat) afficherResultat(etat.resultat);
 }
@@ -327,6 +338,14 @@ $('#fichier-fiche').onchange = async ev => {
 };
 
 $('#btn-fichiers').onclick = () => ouvrirFichiers();
+async function etatRabbit() {
+  try {
+    const r = await api('GET', '/rabbitmq');
+    $('#etat-rabbit').innerHTML = r.connecte ? puce('RabbitMQ connecté', 'ok') : puce('RabbitMQ injoignable', 'ko');
+    $('#etat-rabbit').title = (r.adresse || '') + (r.erreur ? ' – ' + r.erreur : '');
+  } catch { $('#etat-rabbit').innerHTML = ''; }
+}
+etatRabbit(); setInterval(etatRabbit, 15000);
 chargerListe().then(() => { if (etat.flux.length) ouvrir(etat.flux[0].code); })
   .catch(e => { $('#principal').innerHTML = `<div class="alerte ko">Console indisponible : ${esc(e.message)}</div>`; });
 
@@ -366,6 +385,7 @@ function dessinerConnecteur(c) {
         <div class="ligne">${pilotable ? (c.etat === 'DEMARRE' ? '<button class="btn" id="cx-arreter">Arrêter le listener</button>' : '<button class="btn primaire" id="cx-demarrer">Démarrer le listener</button>') : ''}</div>
       </div>
       <div style="margin-top:8px"><code>${esc(c.listener)}</code></div>
+      ${c.typeListener === 'Listener RabbitMQ' && c.etat === 'DEMARRE' ? '<div class="doux" style="margin-top:6px">Listener démarré : chaque message publié est consommé aussitôt, la file reste donc à 0. Les messages acceptés vont dans le lot en cours, les rejetés en DLQ. Pour voir la file se remplir, arrêtez le listener puis publiez.</div>' : ''}
       ${c.erreur ? `<div class="alerte ko">${esc(c.erreur)}</div>` : ''}
       <div class="compteurs">${Object.entries(c.compteurs).map(([k, v]) => `<div><b>${v}</b><span>${esc(LIBC[k] || k)}</span></div>`).join('')}
         ${c.fileEnAttente !== undefined ? `<div><b>${c.fileEnAttente < 0 ? '—' : c.fileEnAttente}</b><span>en file</span></div><div class="${c.dlq > 0 ? 'ko-txt' : ''}"><b>${c.dlq < 0 ? '—' : c.dlq}</b><span>en DLQ</span></div>` : ''}

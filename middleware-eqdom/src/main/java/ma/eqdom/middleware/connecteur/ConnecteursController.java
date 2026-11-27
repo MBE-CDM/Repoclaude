@@ -31,7 +31,7 @@ public class ConnecteursController {
         var cf = rabbit.getIfAvailable();
         if (cf == null) { m.put("connecte", false); m.put("erreur", "aucune configuration RabbitMQ"); return m; }
         m.put("adresse", cf.getHost() + ":" + cf.getPort() + " vhost " + cf.getVirtualHost() + " (utilisateur " + cf.getUsername() + ")");
-        try { cf.createConnection().close(); m.put("connecte", true); }
+        try { cf.createConnection().close(); m.put("connecte", true); m.put("files", g.declarerTopologies()); }
         catch (Exception e) { m.put("connecte", false); m.put("erreur", ConnecteurRabbitMq.racine(e)); }
         return m;
     }

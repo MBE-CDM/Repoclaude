@@ -342,7 +342,7 @@ async function etatRabbit() {
   try {
     const r = await api('GET', '/rabbitmq');
     $('#etat-rabbit').innerHTML = r.connecte ? puce('RabbitMQ connecté', 'ok') : puce('RabbitMQ injoignable', 'ko');
-    $('#etat-rabbit').title = (r.adresse || '') + (r.erreur ? ' – ' + r.erreur : '');
+    $('#etat-rabbit').title = (r.adresse || '') + (r.erreur ? ' – ' + r.erreur : '') + (r.files ? '\nFiles créées : ' + r.files.join(', ') : '');
   } catch { $('#etat-rabbit').innerHTML = ''; }
 }
 etatRabbit(); setInterval(etatRabbit, 15000);

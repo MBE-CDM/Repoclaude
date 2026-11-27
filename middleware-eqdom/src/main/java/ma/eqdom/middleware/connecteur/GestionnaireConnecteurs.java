@@ -63,8 +63,21 @@ public class GestionnaireConnecteurs {
         };
     }
 
+    /** Crée dans RabbitMQ les exchanges, files et DLQ de tous les flux RabbitMQ (idempotent). Renvoie les files créées. */
+    public synchronized java.util.List<String> declarerTopologies() {
+        java.util.List<String> files = new java.util.ArrayList<>();
+        for (ConnecteurFlux c : tous()) if (c instanceof ConnecteurRabbitMq r) {
+            try { r.declarerTopologie(); files.add(r.definition().entree().amqp().queue()); }
+            catch (Exception e) { LOG.warn("Topologie RabbitMQ de {} non déclarée : {}", c.code(), ConnecteurRabbitMq.racine(e)); }
+        }
+        return files;
+    }
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(GestionnaireConnecteurs.class);
+
     @EventListener(ApplicationReadyEvent.class)
     public void demarrageAuto() {
+        if (rabbit.getIfAvailable() != null) try { rabbit.getIfAvailable().createConnection().close(); declarerTopologies(); } catch (Exception e) { LOG.warn("RabbitMQ injoignable au démarrage : {}", ConnecteurRabbitMq.racine(e)); }
         for (ConnecteurFlux c : tous()) if (Boolean.TRUE.equals(props.flux(c.code()).demarrageAuto())) c.demarrer();
     }
 

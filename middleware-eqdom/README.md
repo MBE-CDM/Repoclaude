@@ -68,6 +68,12 @@ docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3.13-manageme
 
 Administration : http://localhost:15672 (guest/guest). Autre broker : `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`. Le cut-off se règle dans `application-console.yml` (`middleware.connecteurs.flux.FPAY01.cutoff: "0 0 18 * * MON-FRI"`).
 
+## Stocker et modifier les fichiers
+
+- **Onglet Tester :** chaque fichier produit (lot, compte rendu) est modifiable. « Enregistrer dans le dépôt » l'écrit dans le dépôt local, avec son `.ok` ; « Télécharger » l'enregistre sur le poste.
+- **Bouton « Fichiers » (en haut) :** liste les fichiers déposés par le middleware (`donnees-connecteurs/sftp-hub/`) et ceux qu'il a reçus (`donnees-connecteurs/sftp-middleware/`). On peut ouvrir, modifier, créer (avec ou sans `.ok`), télécharger ou supprimer un fichier. Déposer un lot modifié dans `/in/fpay-02/` avec son `.ok` le fait traiter par le connecteur FPAY-02 démarré.
+- Ces dossiers se trouvent dans le dossier du projet (`middleware-eqdom/donnees-connecteurs/`). On peut aussi les ouvrir dans le Finder ou l'Explorateur Windows et modifier les fichiers avec n'importe quel éditeur.
+
 ## Ajouter une nouvelle fiche
 
 1. Dans la console, clique sur **Importer une fiche (.docx)**.

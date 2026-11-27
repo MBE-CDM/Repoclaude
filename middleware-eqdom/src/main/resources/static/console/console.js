@@ -144,14 +144,92 @@ function afficherResultat(r) {
         </tbody></table></details>` : ''}</td></tr>`).join('')}
       </tbody></table></div></div>
     <div class="panneau"><h2 style="margin-top:0">Sorties produites (simulées)</h2>
-      ${(r.sorties || []).length ? r.sorties.map(s => `<div class="sortie">
+      <div class="doux" style="margin-bottom:8px">Les fichiers sont modifiables ci-dessous : « Enregistrer » les écrit dans le dépôt local (bouton « Fichiers » en haut), « Télécharger » les enregistre sur ce poste.</div>
+      ${(r.sorties || []).length ? r.sorties.map((s, i) => `<div class="sortie">
         <div class="entete">${puce(s.type, 'cx')}<b>${esc(s.nom)}</b><span class="doux">${esc(s.destination || '')}</span>${s.statutSimule ? puce('HTTP ' + s.statutSimule, s.statutSimule < 300 ? 'ok' : s.statutSimule < 500 ? 'ko' : 'att') : ''}</div>
         ${s.commentaire ? `<div class="doux">${esc(s.commentaire)}</div>` : ''}
         ${s.entetes ? `<pre>${esc(Object.entries(s.entetes).map(([k, v]) => k + ': ' + v).join('\n'))}</pre>` : ''}
-        ${s.contenu ? `<pre>${esc(formater(s.contenu))}</pre>` : ''}
+        ${s.type === 'FICHIER' && s.contenu ? `<textarea class="fichier-edit" data-i="${i}" spellcheck="false">${esc(s.contenu)}</textarea>
+          <div class="ligne" style="margin-top:6px"><button class="btn primaire" data-enreg="${i}">Enregistrer dans le dépôt</button><button class="btn" data-telech="${i}">Télécharger</button><span class="doux" id="enreg-${i}"></span></div>`
+          : s.contenu ? `<pre>${esc(formater(s.contenu))}</pre>` : ''}
         ${s.reponseSimulee ? `<div class="doux">Réponse simulée : <code>${esc(s.reponseSimulee)}</code></div>` : ''}
       </div>`).join('') : '<div class="doux">Aucune sortie.</div>'}
     </div>`;
+  const sorties = r.sorties || [];
+  const sem = sorties.find(x => x.nom === 'semaphore');
+  const texte = i => document.querySelector(`.fichier-edit[data-i="${i}"]`).value;
+  document.querySelectorAll('[data-telech]').forEach(b => b.onclick = () => telecharger(nomFichier(sorties[b.dataset.telech].destination), texte(b.dataset.telech)));
+  document.querySelectorAll('[data-enreg]').forEach(b => b.onclick = async () => {
+    const s = sorties[b.dataset.enreg];
+    const chemin = cheminDepot(s.destination);
+    const espace = s.nom === 'compteRendu' ? 'middleware' : 'hub';
+    const semaphore = s.nom === 'fichier' && sem ? nomFichier(sem.destination) : '';
+    try {
+      const res = await api('PUT', `/fichiers?espace=${espace}&chemin=${encodeURIComponent(chemin)}${semaphore ? '&semaphore=' + encodeURIComponent(semaphore) : ''}`, texte(b.dataset.enreg), 'text/plain');
+      $('#enreg-' + b.dataset.enreg).innerHTML = `<span class="ok-txt">✔ enregistré : ${esc(res.emplacement)}${semaphore ? ' (+ ' + esc(semaphore) + ')' : ''}</span>`;
+    } catch (e) { $('#enreg-' + b.dataset.enreg).innerHTML = `<span class="ko-txt">${esc(e.message)}</span>`; }
+  });
+}
+
+/* ---------------- Fichiers (dépôts locaux) ---------------- */
+const nomFichier = d => String(d || 'fichier.txt').split('/').pop();
+function cheminDepot(d) {
+  d = String(d || '');
+  const m = d.match(/^[a-z]+:\/\/[^/]+(\/.*)$/i);
+  return m ? m[1] : d.startsWith('/') ? d : '/' + nomFichier(d);
+}
+function telecharger(nom, contenu) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([contenu], { type: 'text/plain;charset=utf-8' }));
+  a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function ouvrirFichiers(selection) {
+  arreterRafraichissement();
+  etat.code = null;
+  document.querySelectorAll('.carte').forEach(c => c.classList.remove('active'));
+  const d = await api('GET', '/fichiers');
+  const LIBE = { hub: 'Déposés par le middleware (SFTP du Hub, simulé)', middleware: 'Reçus par le middleware (SFTP du middleware : lots entrants, comptes rendus)' };
+  $('#principal').innerHTML = `
+    <h1>Fichiers</h1>
+    <div class="doux">Dépôts locaux du poste. Cliquez un fichier pour le modifier, puis « Enregistrer ».</div>
+    <div class="deux" style="margin-top:14px">
+      <div>${Object.entries(d).map(([e, v]) => `<div class="panneau"><h2 style="margin-top:0">${esc(LIBE[e])}</h2><div class="doux" style="margin-bottom:6px"><code>${esc(v.racine)}</code></div>
+        ${v.fichiers.length ? `<table>${v.fichiers.map(f => `<tr><td><a href="#" data-e="${e}" data-c="${esc(f.chemin)}">${esc(f.chemin)}</a></td><td class="doux">${f.taille} o</td><td class="doux">${esc(new Date(f.modifie).toLocaleString('fr-FR'))}</td></tr>`).join('')}</table>` : '<div class="doux">Aucun fichier.</div>'}</div>`).join('')}
+      </div>
+      <div class="panneau" id="editeur">
+        <h2 style="margin-top:0">Éditeur</h2>
+        <div class="ligne"><select id="f-espace"><option value="hub">Déposés (hub)</option><option value="middleware">Reçus (middleware)</option></select>
+          <input id="f-chemin" placeholder="/in/fpay-01/MON_FICHIER.csv" style="flex:1;min-width:200px"></div>
+        <textarea id="f-contenu" spellcheck="false" style="margin-top:8px;min-height:360px"></textarea>
+        <div class="ligne" style="margin-top:8px">
+          <button class="btn primaire" id="f-enreg">Enregistrer</button>
+          <label class="doux"><input type="checkbox" id="f-sem"> créer le sémaphore .ok</label>
+          <button class="btn" id="f-telech">Télécharger</button>
+          <button class="btn" id="f-suppr">Supprimer</button>
+          <span id="f-msg"></span>
+        </div>
+      </div>
+    </div>`;
+  const msg = (t, ok = true) => $('#f-msg').innerHTML = `<span class="${ok ? 'ok-txt' : 'ko-txt'}">${esc(t)}</span>`;
+  const charger = async (e, c) => {
+    $('#f-espace').value = e; $('#f-chemin').value = c;
+    const r = await fetch(API + `/fichiers/contenu?espace=${e}&chemin=${encodeURIComponent(c)}`);
+    $('#f-contenu').value = await r.text(); $('#f-msg').innerHTML = '';
+  };
+  document.querySelectorAll('[data-c]').forEach(a => a.onclick = ev => { ev.preventDefault(); charger(a.dataset.e, a.dataset.c); });
+  $('#f-enreg').onclick = async () => {
+    const c = $('#f-chemin').value.trim(); if (!c) return msg('indiquez un chemin', false);
+    const sem = $('#f-sem').checked ? nomFichier(c).replace(/\.[^.]+$/, '') + '.ok' : '';
+    try { await api('PUT', `/fichiers?espace=${$('#f-espace').value}&chemin=${encodeURIComponent(c)}${sem ? '&semaphore=' + encodeURIComponent(sem) : ''}`, $('#f-contenu').value, 'text/plain'); ouvrirFichiers([$('#f-espace').value, c, $('#f-contenu').value]); }
+    catch (e) { msg(e.message, false); }
+  };
+  $('#f-telech').onclick = () => telecharger(nomFichier($('#f-chemin').value), $('#f-contenu').value);
+  $('#f-suppr').onclick = async () => {
+    const c = $('#f-chemin').value.trim(); if (!c || !confirm('Supprimer ' + c + ' ?')) return;
+    try { await api('DELETE', `/fichiers?espace=${$('#f-espace').value}&chemin=${encodeURIComponent(c)}`); ouvrirFichiers(); } catch (e) { msg(e.message, false); }
+  };
+  if (selection) { $('#f-espace').value = selection[0]; $('#f-chemin').value = selection[1]; $('#f-contenu').value = selection[2]; msg('✔ enregistré'); }
 }
 
 function formater(t) { return t; } // le serveur indente déjà le JSON ; JSON.parse perdrait les zéros des montants (1523.50)
@@ -248,6 +326,7 @@ $('#fichier-fiche').onchange = async ev => {
   } finally { ev.target.value = ''; }
 };
 
+$('#btn-fichiers').onclick = () => ouvrirFichiers();
 chargerListe().then(() => { if (etat.flux.length) ouvrir(etat.flux[0].code); })
   .catch(e => { $('#principal').innerHTML = `<div class="alerte ko">Console indisponible : ${esc(e.message)}</div>`; });
 

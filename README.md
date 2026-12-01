@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Maison Quotidien — Boutique de vêtements (MVP)
 
-## Getting Started
+Boutique en ligne de vêtements du quotidien (homme / femme) pour le Maroc et l'international.
+Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · PostgreSQL · Prisma · Auth.js · CMI.
 
-First, run the development server:
+> Avancement : **Étape 1 — Initialisation** terminée. Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
+
+## Démarrage rapide
+
+Prérequis : Node.js ≥ 18.18, PostgreSQL ≥ 14.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env        # puis renseigner DATABASE_URL et AUTH_SECRET
+npm install && npx prisma migrate dev && npx prisma db seed && npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvrir http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Comptes de démonstration (seed)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Rôle    | Email                 | Mot de passe |
+| ------- | --------------------- | ------------ |
+| ADMIN   | admin@boutique.ma     | Admin123!    |
+| MANAGER | manager@boutique.ma   | Client123!   |
+| CLIENT  | yasmine@example.com   | Client123!   |
+| CLIENT  | julien@example.com    | Client123!   |
 
-## Learn More
+Codes promo de test : `BIENVENUE10` (-10 %), `ETE50` (-50 MAD dès 400 MAD).
 
-To learn more about Next.js, take a look at the following resources:
+## Conventions
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Montants en centimes de MAD (entiers), TTC** — `19900` = 199,00 MAD. Formatage via `src/lib/money.ts`.
+- Modèles Prisma en anglais, valeurs d'enum métier en français (`EN_ATTENTE`, `PAYEE`…).
+- Images produits : table `ProductImage` (ordonnée par `position`) plutôt qu'un tableau, pour le réordonnancement.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Commande             | Rôle                                   |
+| -------------------- | -------------------------------------- |
+| `npm run dev`        | Serveur de développement               |
+| `npm run build`      | Build de production                    |
+| `npm run lint`       | ESLint                                 |
+| `npm run typecheck`  | Vérification TypeScript                |
+| `npm run db:migrate` | Nouvelle migration Prisma              |
+| `npm run db:seed`    | Recharge les données de démonstration  |
+| `npm run db:reset`   | Réinitialise la base (migrations+seed) |
+| `npm run db:studio`  | Interface Prisma Studio                |

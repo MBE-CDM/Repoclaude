@@ -1,0 +1,5 @@
+node_modules
+.next
+public/images/seed
+prisma/migrations
+*.md

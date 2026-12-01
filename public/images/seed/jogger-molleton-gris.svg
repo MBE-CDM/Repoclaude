@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+  <rect width="800" height="1000" fill="#F4F4F2"/>
+  <rect x="150" y="150" width="500" height="650" rx="24" fill="#9CA3AF"/>
+  <text x="400" y="880" font-family="Helvetica, Arial, sans-serif" font-size="34" text-anchor="middle" fill="#111111">Jogger Molleton</text>
+  <text x="400" y="480" font-family="Helvetica, Arial, sans-serif" font-size="30" text-anchor="middle" fill="#FFFFFF" opacity="0.8">Gris</text>
+</svg>

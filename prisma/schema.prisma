@@ -1,0 +1,352 @@
+// =============================================================================
+// Schéma Prisma — Boutique de vêtements (MVP)
+// Conventions :
+//   - Montants stockés en centimes de MAD (Int) pour éviter les erreurs
+//     d'arrondi des flottants. 199,00 MAD => 19900. Prix TTC (TVA 20 % incluse).
+//   - Noms de modèles/champs en anglais (convention Prisma/TS), enums métier
+//     en français comme dans le cahier des charges.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum Role {
+  ADMIN
+  MANAGER
+  CLIENT
+}
+
+enum Gender {
+  HOMME
+  FEMME
+  UNISEXE
+}
+
+enum Size {
+  XS
+  S
+  M
+  L
+  XL
+  XXL
+}
+
+enum PromotionType {
+  POURCENTAGE
+  MONTANT_FIXE
+}
+
+enum OrderStatus {
+  EN_ATTENTE
+  PAYEE
+  EXPEDIEE
+  LIVREE
+  ANNULEE
+  REMBOURSEE
+}
+
+enum PaymentStatus {
+  EN_ATTENTE
+  REUSSI
+  ECHOUE
+  REMBOURSE
+}
+
+// -----------------------------------------------------------------------------
+// Utilisateurs & authentification
+// -----------------------------------------------------------------------------
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String // hash bcrypt, jamais le mot de passe en clair
+  firstName String
+  lastName  String
+  phone     String?
+  role      Role     @default(CLIENT)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  addresses           Address[]
+  orders              Order[]
+  cart                Cart?
+  passwordResetTokens PasswordResetToken[]
+
+  @@index([role])
+}
+
+/// Jeton de réinitialisation de mot de passe (stocké haché, usage unique).
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Suivi des tentatives de connexion (limitation anti brute-force).
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String // ex. "email:ip"
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  label      String? // ex. "Maison", "Bureau"
+  fullName   String
+  phone      String?
+  line1      String
+  line2      String?
+  city       String
+  postalCode String
+  country    String   @default("MA") // code ISO 3166-1 alpha-2
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// -----------------------------------------------------------------------------
+// Catalogue
+// -----------------------------------------------------------------------------
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  gender    Gender
+  parentId  String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([gender])
+  @@index([parentId])
+}
+
+model Product {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String
+  price       Int // centimes MAD TTC
+  salePrice   Int? // prix promo (prix barré = price), centimes MAD TTC
+  categoryId  String
+  active      Boolean   @default(true)
+  featured    Boolean   @default(false) // mis en avant sur l'accueil
+  deletedAt   DateTime? // suppression logique (produit déjà commandé)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images   ProductImage[]
+  variants ProductVariant[]
+
+  @@index([categoryId])
+  @@index([active, deletedAt])
+  @@index([featured])
+}
+
+/// Images d'un produit, ordonnées par `position` (réordonnancement en admin).
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  url       String // chemin local (/uploads/...) en dev, URL S3/Cloudinary en prod
+  alt       String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+}
+
+model ProductVariant {
+  id        String   @id @default(cuid())
+  productId String
+  size      Size
+  color     String // nom affiché, ex. "Noir"
+  colorHex  String? // ex. "#000000" pour la pastille
+  sku       String   @unique
+  stock     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([productId, size, color])
+  @@index([productId])
+}
+
+// -----------------------------------------------------------------------------
+// Promotions
+// -----------------------------------------------------------------------------
+
+model Promotion {
+  id          String        @id @default(cuid())
+  code        String        @unique // stocké en MAJUSCULES
+  type        PromotionType
+  value       Int // POURCENTAGE : 1-100 ; MONTANT_FIXE : centimes MAD
+  startsAt    DateTime
+  endsAt      DateTime
+  minAmount   Int? // montant minimum du panier, centimes MAD
+  maxUses     Int? // null = illimité
+  usedCount   Int           @default(0)
+  active      Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  carts  Cart[]
+  orders Order[]
+}
+
+// -----------------------------------------------------------------------------
+// Panier (persistant : utilisateur connecté OU invité via cookie de session)
+// -----------------------------------------------------------------------------
+
+model Cart {
+  id          String   @id @default(cuid())
+  userId      String?  @unique
+  sessionId   String?  @unique // identifiant aléatoire stocké en cookie httpOnly
+  promotionId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  promotion Promotion? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  items     CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  variantId String
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, variantId])
+}
+
+// -----------------------------------------------------------------------------
+// Commandes & paiements
+// -----------------------------------------------------------------------------
+
+model Order {
+  id          String      @id @default(cuid())
+  number      String      @unique // ex. "CMD-20261201-0001" (lisible client)
+  userId      String? // null si commande invité
+  email       String
+  phone       String?
+  // Adresse de livraison figée au moment de la commande (pas de FK vers Address)
+  shippingFullName   String
+  shippingLine1      String
+  shippingLine2      String?
+  shippingCity       String
+  shippingPostalCode String
+  shippingCountry    String
+  // Montants en centimes MAD TTC, calculés côté serveur
+  subtotal    Int
+  discount    Int         @default(0)
+  shippingFee Int         @default(0)
+  total       Int
+  promotionId String?
+  promoCode   String? // copie du code appliqué
+  status      OrderStatus @default(EN_ATTENTE)
+  // Marqueur d'idempotence : stock décrémenté une seule fois
+  stockDecrementedAt DateTime?
+  paidAt      DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  promotion Promotion?  @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  items     OrderItem[]
+  payments  Payment[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id          String @id @default(cuid())
+  orderId     String
+  variantId   String
+  quantity    Int
+  unitPrice   Int // prix unitaire figé au moment de l'achat (centimes MAD TTC)
+  // Instantané descriptif (le produit peut être modifié/supprimé ensuite)
+  productName String
+  size        Size
+  color       String
+  sku         String
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  orderId       String
+  gateway       String // "CMI" (extensible : "STRIPE", ...)
+  transactionId String? // identifiant renvoyé par la passerelle
+  status        PaymentStatus @default(EN_ATTENTE)
+  amount        Int // centimes MAD
+  rawResponse   Json? // réponse brute du callback (jamais de données carte)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([gateway, transactionId])
+  @@index([orderId])
+}
+
+// -----------------------------------------------------------------------------
+// Paramètres globaux (ligne unique id = "global")
+// -----------------------------------------------------------------------------
+
+model Setting {
+  id                    String   @id @default("global")
+  maintenanceMode       Boolean  @default(false)
+  maintenanceMessage    String   @default("Notre boutique est en cours de maintenance. Merci de revenir dans quelques instants.")
+  shippingFee           Int      @default(3000) // 30,00 MAD
+  freeShippingThreshold Int      @default(50000) // 500,00 MAD
+  updatedAt             DateTime @updatedAt
+}

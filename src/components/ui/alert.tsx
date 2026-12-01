@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils";
 
 /** Message d'information / succès / erreur affiché dans la page. */
 const alertVariants = cva(
-  "flex items-start gap-3 rounded-md border p-3 text-sm [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
+  "flex items-start gap-3 border-l-2 px-4 py-3 text-sm [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        info: "border-border bg-secondary text-foreground",
-        success: "border-success/30 bg-success/10 text-success",
-        error: "border-destructive/30 bg-destructive/10 text-destructive",
+        info: "border-foreground bg-secondary text-foreground",
+        success: "border-success bg-card text-success",
+        error: "border-destructive bg-card text-destructive",
       },
     },
     defaultVariants: { variant: "info" },

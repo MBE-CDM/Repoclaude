@@ -8,12 +8,22 @@ const LOG = process.argv[2];
 let pass = 0, fail = 0;
 const check = (name, cond, extra = "") => { cond ? pass++ : fail++; console.log(`${cond ? "✅" : "❌"} ${name}${cond ? "" : "  → " + extra}`); };
 
+/** Attend la fin d'un envoi de formulaire : changement d'URL ou message affiché. */
+async function settle(page, before) {
+  await Promise.race([
+    page.waitForURL((u) => u.toString() !== before, { timeout: 15000 }),
+    page.locator('[data-slot=alert]').first().waitFor({ timeout: 15000 }),
+  ]).catch(() => {});
+  await page.waitForLoadState("load");
+}
+
 async function login(page, url, email, password) {
   await page.goto(url);
   await page.fill('input[name=email]', email);
   await page.fill('input[name=password]', password);
+  const before = page.url();
   await page.click('button[type=submit]');
-  await page.waitForLoadState("networkidle");
+  await settle(page, before);
 }
 (async () => {
   const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP localhost 127.0.0.1"] });
@@ -60,7 +70,7 @@ async function login(page, url, email, password) {
   c = await ctx(); p = await c.newPage();
   await p.goto(B + "/admin/parametres");
   await p.fill('input[name=email]', "admin@boutique.ma"); await p.fill('input[name=password]', "Admin123!");
-  await p.click('button[type=submit]'); await p.waitForLoadState("networkidle");
+  { const b0 = p.url(); await p.click('button[type=submit]'); await settle(p, b0); }
   check("Admin → retour sur callbackUrl /admin/parametres (404 en attendant l'étape 3)", p.url() === B + "/admin/parametres", p.url());
   await c.close();
 
@@ -75,7 +85,7 @@ async function login(page, url, email, password) {
   await p.goto(B + "/inscription");
   await p.fill("input[name=firstName]", "Nadia"); await p.fill("input[name=lastName]", "Test");
   await p.fill("input[name=email]", "yasmine@example.com"); await p.fill("input[name=password]", "court");
-  await p.fill("input[name=confirmPassword]", "autre"); await p.click("button[type=submit]"); await p.waitForLoadState("networkidle");
+  await p.fill("input[name=confirmPassword]", "autre"); { const b0 = p.url(); await p.click("button[type=submit]"); await settle(p, b0); }
   const t = await p.textContent("body");
   check("Inscription : erreurs de validation FR", t.includes("au moins 8 caractères") && t.includes("ne correspondent pas"), t.slice(0, 300));
   await p.fill("input[name=password]", "Motdepasse1"); await p.fill("input[name=confirmPassword]", "Motdepasse1");
@@ -90,16 +100,16 @@ async function login(page, url, email, password) {
   // 11 mot de passe oublié
   c = await ctx(); p = await c.newPage();
   await p.goto(B + "/mot-de-passe-oublie"); await p.fill("input[name=email]", "inconnu@example.com");
-  await p.click("button[type=submit]"); await p.waitForLoadState("networkidle");
+  { const b0 = p.url(); await p.click("button[type=submit]"); await settle(p, b0); }
   check("Mot de passe oublié : email inconnu → même message", (await p.textContent("body")).includes("Si un compte existe"));
   await p.goto(B + "/mot-de-passe-oublie"); await p.fill("input[name=email]", "nouveau@example.com");
-  await p.click("button[type=submit]"); await p.waitForLoadState("networkidle");
+  { const b0 = p.url(); await p.click("button[type=submit]"); await settle(p, b0); }
   await new Promise((r) => setTimeout(r, 500));
   const m = fs.readFileSync(LOG, "utf8").match(/reinitialiser-mot-de-passe\?token=([\w-]+)/g);
   const link = m && m[m.length - 1];
   check("Lien de réinitialisation émis (console dev)", !!link);
   await p.goto(B + "/" + link); await p.fill("input[name=password]", "Nouveau2026"); await p.fill("input[name=confirmPassword]", "Nouveau2026");
-  await p.click("button[type=submit]"); await p.waitForLoadState("networkidle");
+  { const b0 = p.url(); await p.click("button[type=submit]"); await settle(p, b0); }
   check("Réinitialisation OK", (await p.textContent("body")).includes("a été modifié"));
   await p.goto(B + "/" + link); check("Lien à usage unique", (await p.textContent("body")).includes("invalide ou a expiré"));
   await login(p, B + "/connexion", "nouveau@example.com", "Nouveau2026");

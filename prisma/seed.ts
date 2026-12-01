@@ -22,8 +22,8 @@ const prisma = new PrismaClient();
 
 const COLORS: Record<string, string> = {
   Noir: "#111111",
-  Blanc: "#F5F5F5",
-  Gris: "#9CA3AF",
+  Blanc: "#F7F4EE",
+  Gris: "#A39E96",
   Marine: "#1E3A5F",
   Beige: "#D6C3A5",
   Kaki: "#6B6B3A",
@@ -283,25 +283,48 @@ function mulberry32(seed: number) {
 }
 const rand = mulberry32(42);
 
-/** Visuel SVG simple représentant le produit dans sa couleur. */
-function productSvg(name: string, color: string, hex: string): string {
-  const light = ["Blanc", "Beige", "Bleu ciel", "Rose"].includes(color);
-  const text = light ? "#111111" : "#FFFFFF";
-  const safe = name.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+/** Silhouettes vectorielles (viewBox 800×1000) par type de vêtement. */
+const SHAPES: Record<string, string> = {
+  top: "M250 250 L332 214 Q400 262 468 214 L550 250 L652 352 L590 412 L542 372 L542 780 L258 780 L258 372 L210 412 L148 352 Z",
+  pants: "M282 210 L518 210 L552 800 L432 800 L400 410 L368 800 L248 800 Z",
+  dress: "M334 200 Q400 236 466 200 L488 318 L458 420 L592 820 L208 820 L342 420 L312 318 Z",
+  jacket:
+    "M252 232 L344 206 L400 300 L456 206 L548 232 L632 330 L664 712 L594 722 L562 404 L558 790 L242 790 L238 404 L206 722 L136 712 L168 330 Z",
+};
+const SHAPE_BY_CATEGORY: Record<string, keyof typeof SHAPES> = {
+  "h-tshirts": "top",
+  "h-pantalons": "pants",
+  "h-vestes": "jacket",
+  "f-robes": "dress",
+  "f-tops": "top",
+  "f-pantalons": "pants",
+};
+
+/** Visuel « studio » : fond sable, ombre portée douce, silhouette dans la couleur. */
+function productSvg(category: string, hex: string, variant: number): string {
+  const shape = SHAPES[SHAPE_BY_CATEGORY[category] ?? "top"];
+  const bg = variant % 2 === 0 ? "#E8E0D2" : "#EFE9DF";
+  const light = parseInt(hex.slice(1, 3), 16) > 200;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
-  <rect width="800" height="1000" fill="#F4F4F2"/>
-  <rect x="150" y="150" width="500" height="650" rx="24" fill="${hex}"/>
-  <text x="400" y="880" font-family="Helvetica, Arial, sans-serif" font-size="34" text-anchor="middle" fill="#111111">${safe}</text>
-  <text x="400" y="480" font-family="Helvetica, Arial, sans-serif" font-size="30" text-anchor="middle" fill="${text}" opacity="0.8">${color}</text>
+  <defs>
+    <radialGradient id="g" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>
+    <filter id="b"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="${bg}"/>
+  <rect width="800" height="1000" fill="url(#g)"/>
+  <ellipse cx="400" cy="860" rx="230" ry="26" fill="#000" opacity=".10" filter="url(#b)"/>
+  <path d="${shape}" fill="${hex}" ${light ? 'stroke="#CFC4B2" stroke-width="2"' : ""}/>
+  <path d="${shape}" fill="url(#s)"/>
 </svg>`;
 }
 
 const IMAGE_DIR = path.join(process.cwd(), "public", "images", "seed");
 
-function ensureImage(slug: string, name: string, color: string): string {
+function ensureImage(slug: string, category: string, color: string, position: number): string {
   const file = `${slug}-${slugify(color)}.svg`;
   const full = path.join(IMAGE_DIR, file);
-  if (!fs.existsSync(full)) fs.writeFileSync(full, productSvg(name, color, COLORS[color]));
+  if (!fs.existsSync(full)) fs.writeFileSync(full, productSvg(category, COLORS[color]!, position));
   return `/images/seed/${file}`;
 }
 
@@ -443,7 +466,7 @@ async function main() {
         createdAt,
         images: {
           create: p.colors.map((color, position) => ({
-            url: ensureImage(slug, p.name, color),
+            url: ensureImage(slug, p.category, color, position),
             alt: `${p.name} — ${color}`,
             position,
           })),

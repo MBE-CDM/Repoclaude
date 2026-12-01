@@ -23,7 +23,7 @@ export default function LoginPage({ searchParams }: Props) {
       footer={
         <>
           Pas encore de compte ?{" "}
-          <Link href={registerHref} className="font-medium text-foreground underline underline-offset-4">
+          <Link href={registerHref} className="text-foreground underline underline-offset-4">
             Créer un compte
           </Link>
           <p className="mt-2">Vous pouvez aussi commander sans compte, directement depuis le panier.</p>

@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
 
 /**
- * Thème : noir / blanc + une couleur d'accent (terracotta).
+ * Thème « Lin & Encre » : beiges + noir chaud, accent brique réservé aux promos.
  * Les couleurs sont des variables CSS (cf. globals.css), convention shadcn/ui.
  */
 const config: Config = {
@@ -11,12 +11,13 @@ const config: Config = {
   theme: {
     container: {
       center: true,
-      padding: { DEFAULT: "1rem", sm: "1.5rem", lg: "2rem" },
-      screens: { "2xl": "1280px" },
+      padding: "clamp(1rem, 3.5vw, 3rem)",
+      screens: { "2xl": "1440px" },
     },
     extend: {
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -31,8 +32,10 @@ const config: Config = {
         muted: { DEFAULT: "hsl(var(--muted))", foreground: "hsl(var(--muted-foreground))" },
         accent: { DEFAULT: "hsl(var(--accent))", foreground: "hsl(var(--accent-foreground))" },
         popover: { DEFAULT: "hsl(var(--popover))", foreground: "hsl(var(--popover-foreground))" },
+        stone: "hsl(var(--stone))",
         card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
       },
+      transitionTimingFunction: { editorial: "cubic-bezier(0.22, 1, 0.36, 1)" },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",

@@ -1,6 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
-  <rect width="800" height="1000" fill="#F4F4F2"/>
-  <rect x="150" y="150" width="500" height="650" rx="24" fill="#F5F5F5"/>
-  <text x="400" y="880" font-family="Helvetica, Arial, sans-serif" font-size="34" text-anchor="middle" fill="#111111">Pantalon Fluide en Lin</text>
-  <text x="400" y="480" font-family="Helvetica, Arial, sans-serif" font-size="30" text-anchor="middle" fill="#111111" opacity="0.8">Blanc</text>
+  <defs>
+    <radialGradient id="g" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>
+    <filter id="b"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="#E8E0D2"/>
+  <rect width="800" height="1000" fill="url(#g)"/>
+  <ellipse cx="400" cy="860" rx="230" ry="26" fill="#000" opacity=".10" filter="url(#b)"/>
+  <path d="M282 210 L518 210 L552 800 L432 800 L400 410 L368 800 L248 800 Z" fill="#F7F4EE" stroke="#CFC4B2" stroke-width="2"/>
+  <path d="M282 210 L518 210 L552 800 L432 800 L400 410 L368 800 L248 800 Z" fill="url(#s)"/>
 </svg>

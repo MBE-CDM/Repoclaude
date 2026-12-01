@@ -2,31 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Palette : noir, blanc, accent terracotta. Valeurs HSL (convention shadcn/ui). */
+/* =============================================================================
+   Direction artistique « Lin & Encre »
+   Minimalisme éditorial : fond lin, noir chaud, beiges en dégradé tonal.
+   Zéro arrondi, zéro ombre, filets fins, capitales espacées.
+   Valeurs HSL (convention shadcn/ui).
+   ============================================================================= */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 7%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 7%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 7%;
-    --primary: 0 0% 7%; /* noir : boutons principaux */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 40 10% 96%;
-    --secondary-foreground: 0 0% 7%;
-    --muted: 40 10% 96%;
-    --muted-foreground: 0 0% 40%;
-    --accent: 16 52% 49%; /* terracotta : promos, badges, liens actifs */
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 72% 45%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 145 50% 32%;
-    --success-foreground: 0 0% 100%;
-    --border: 0 0% 90%;
-    --input: 0 0% 85%;
-    --ring: 16 52% 49%;
-    --radius: 0.5rem;
+    --background: 37 38% 93%; /* Lin        #F3EEE6 — fond général */
+    --foreground: 30 11% 7%; /* Encre      #141210 — texte, boutons */
+    --card: 40 45% 97%; /* Coton      #FBF9F5 — surfaces claires */
+    --card-foreground: 30 11% 7%;
+    --popover: 40 45% 97%;
+    --popover-foreground: 30 11% 7%;
+    --primary: 30 11% 7%; /* Encre */
+    --primary-foreground: 40 45% 97%;
+    --secondary: 38 31% 87%; /* Sable      #E8E0D2 — fonds de vignettes */
+    --secondary-foreground: 30 11% 7%;
+    --muted: 38 31% 87%;
+    --muted-foreground: 32 12% 40%; /* Taupe      #726658 — texte secondaire */
+    --accent: 10 55% 36%; /* Brique     #8E3B2A — promos uniquement */
+    --accent-foreground: 40 45% 97%;
+    --stone: 36 24% 64%; /* Pierre     #B5A58C — beige profond */
+    --destructive: 0 62% 40%;
+    --destructive-foreground: 40 45% 97%;
+    --success: 140 25% 30%;
+    --success-foreground: 40 45% 97%;
+    --border: 37 25% 80%; /* Filet      #D9CFBF */
+    --input: 30 11% 7%;
+    --ring: 30 11% 7%;
+    --radius: 0rem;
   }
 }
 
@@ -34,11 +40,32 @@
   * {
     @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground antialiased;
+  html {
+    -webkit-tap-highlight-color: transparent;
   }
-  /* Focus visible et cohérent pour l'accessibilité clavier */
+  body {
+    @apply bg-background font-sans font-light text-foreground antialiased;
+    font-feature-settings: "kern", "liga";
+  }
+  ::selection {
+    @apply bg-foreground text-background;
+  }
   :focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2;
+    @apply outline outline-1 outline-offset-2 outline-foreground;
+  }
+}
+
+@layer components {
+  /* Sur-titre : petites capitales très espacées (navigation, labels, boutons) */
+  .eyebrow {
+    @apply text-[0.6875rem] font-normal uppercase tracking-[0.18em];
+  }
+  /* Titre éditorial (serif fine) */
+  .display {
+    @apply font-display font-light leading-[0.95] tracking-[-0.01em];
+  }
+  /* Lien souligné qui se trace au survol */
+  .link-underline {
+    @apply bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-300 hover:bg-[length:100%_1px];
   }
 }

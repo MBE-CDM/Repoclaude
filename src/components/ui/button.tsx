@@ -5,25 +5,28 @@ import { Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/** Bouton unique du site (shadcn/ui) — avec état de chargement intégré. */
+/**
+ * Bouton unique du site. Style éditorial : rectangulaire, capitales espacées,
+ * aplat encre ou contour fin. État de chargement intégré.
+ */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-[0.6875rem] font-normal uppercase tracking-[0.18em] transition-colors duration-200 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.25]",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground hover:bg-primary/85",
+        outline: "border border-foreground bg-transparent hover:bg-foreground hover:text-background",
+        secondary: "bg-card text-foreground hover:bg-secondary",
         accent: "bg-accent text-accent-foreground hover:bg-accent/90",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-input bg-background hover:bg-secondary",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-secondary",
-        link: "text-foreground underline-offset-4 hover:underline",
+        link: "h-auto px-0 underline underline-offset-4 hover:no-underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 px-3",
-        lg: "h-12 px-8 text-base",
-        icon: "h-10 w-10",
+        default: "h-12 px-6",
+        sm: "h-9 px-4",
+        lg: "h-14 px-10",
+        icon: "size-10",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

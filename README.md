@@ -3,7 +3,7 @@
 Boutique en ligne de vêtements du quotidien (homme / femme) pour le Maroc et l'international.
 Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · PostgreSQL · Prisma · Auth.js · CMI.
 
-> Avancement : **Étape 1 — Initialisation** terminée. Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
+> Avancement : **Étapes 1 (initialisation) et 2 (authentification) terminées.** Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
 
 ## Démarrage rapide
 
@@ -26,6 +26,30 @@ Ouvrir http://localhost:3000.
 | CLIENT  | julien@example.com    | Client123!   |
 
 Codes promo de test : `BIENVENUE10` (-10 %), `ETE50` (-50 MAD dès 400 MAD).
+
+## Authentification et rôles
+
+| URL                                        | Accès                                   |
+| ------------------------------------------ | --------------------------------------- |
+| `/connexion`, `/inscription`               | Public (redirige vers `/compte` si connecté) |
+| `/mot-de-passe-oublie`, `/reinitialiser-mot-de-passe` | Public                       |
+| `/compte/*`                                | Utilisateur connecté                    |
+| `/admin/login`                             | Public, refuse les comptes CLIENT       |
+| `/admin/*`                                 | ADMIN ou MANAGER                        |
+| `/admin/utilisateurs`, `/admin/parametres` | ADMIN uniquement                        |
+| Panier, checkout                           | Public (commande en invité possible)    |
+
+- Permissions par rôle : `src/lib/auth/permissions.ts`. Contrôle à deux niveaux : middleware
+  (`src/middleware.ts`) puis `requireStaff()` / `requireUser()` dans chaque page et Server Action.
+- Mots de passe hachés en bcrypt (coût 12). Sessions JWT dans un cookie httpOnly, resynchronisées
+  avec la base toutes les 5 min (un compte désactivé perd l'accès).
+- Limitation des tentatives : 5 échecs / email et 20 / IP par 15 min ; mot de passe oublié limité
+  à 3 demandes / email et 5 / IP par 15 min ; inscriptions 10 / IP par heure.
+- CSRF : Server Actions (contrôle d'origine natif de Next.js), jeton CSRF d'Auth.js, et
+  `isSameOrigin()` pour les futures routes API.
+- Mot de passe oublié : jeton aléatoire de 256 bits, stocké haché, valable 1 h, usage unique.
+  Sans SMTP configuré, l'email s'affiche dans la console du serveur.
+- Validation des entrées avec Zod (`src/features/auth/schemas.ts`), messages en français.
 
 ## Conventions
 

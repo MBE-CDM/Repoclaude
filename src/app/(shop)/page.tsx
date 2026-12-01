@@ -14,9 +14,9 @@ export default async function Home() {
   const cheapest = await prisma.product.findFirst({ orderBy: { price: "asc" } });
 
   return (
-    <main className="container flex min-h-screen flex-col items-start justify-center gap-6 py-16">
+    <div className="container flex min-h-[70vh] flex-col items-start justify-center gap-6 py-16">
       <span className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
-        Étape 1 — Initialisation
+        Étape 2 — Authentification
       </span>
       <h1 className="text-4xl font-semibold tracking-tight">Maison Quotidien</h1>
       <p className="text-muted-foreground">
@@ -31,8 +31,8 @@ export default async function Home() {
         ))}
       </ul>
       <Button asChild>
-        <Link href="/">Le catalogue arrive à l&apos;étape 4</Link>
+        <Link href="/connexion">Se connecter</Link>
       </Button>
-    </main>
+    </div>
   );
 }

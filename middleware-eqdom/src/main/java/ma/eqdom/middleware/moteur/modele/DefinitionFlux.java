@@ -30,7 +30,25 @@ public record DefinitionFlux(
         List<ErreurCatalogue> erreurs,
         List<String> champsSensibles,
         List<Exemple> exemples,
-        List<String> notes) {
+        List<String> notes,
+        /** Tables de correspondance telles qu'écrites dans la fiche (§ 7), avec leurs libellés : référence documentaire de « transcos ». */
+        Map<String, Referentiel> referentiels) {
+
+    /** Constructeur sans référentiels (définitions antérieures). */
+    public DefinitionFlux(String code, String libelle, String version, String fiche, String statut, Pattern pattern, Entree entree, Sortie sortie,
+                          List<RegleMapping> mapping, Map<String, Map<String, String>> transcos, CodesErreur codesErreur, List<ErreurCatalogue> erreurs,
+                          List<String> champsSensibles, List<Exemple> exemples, List<String> notes) {
+        this(code, libelle, version, fiche, statut, pattern, entree, sortie, mapping, transcos, codesErreur, erreurs, champsSensibles, exemples, notes, null);
+    }
+
+    /**
+     * Table de correspondance de la fiche : colonnes et lignes recopiées à l'identique, colonne clé (valeur reçue) et colonne
+     * valeur (code transmis). Quand une cellule de la fiche porte plusieurs codes (« CP et CP_SG »), « choix » indique le code retenu.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Referentiel(String description, List<String> colonnes, String colonneCle, String colonneValeur,
+                              List<List<String>> lignes, Map<String, String> choix, String pointOuvert) {}
 
     /** Type de connecteur (les trois patterns d'échange + l'extraction SQL). */
     public enum Connecteur { RABBITMQ_JSON, REST_JSON, BATCH_CSV, SQL }

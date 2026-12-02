@@ -76,7 +76,7 @@ mapping:
   - { cible: motif_rejet, description: "Vide à la remise" }
 
 transcos:
-  typeContrat:   # § 7 – Type contrat XLoan → code produit (PO : CP ou CP_SG pour 303 à 306)
+  typeContrat:   # § 7 – exécutable ; la table complète de la fiche est dans « referentiels »
     "301": CA
     "302": CM
     "303": CP
@@ -142,3 +142,21 @@ notes:
   - "PO : heure(s) de cut-off du lot et répertoire SFTP du Hub."
   - "PO : acquittement de lot par le Hub (oui / non, format)."
   - "PO : code produit unique pour 303 à 306 (CP ou CP_SG) – CP retenu, conforme à l'exemple de la fiche."
+
+referentiels:
+  typeContrat:
+    description: "Dans la cible, XLoan envoie le type de contrat et pas le type de produit. Le middleware transcode selon la table Type produit / Type contrat issue du métier. Une valeur absente de la table est rejetée (code E004) ; aucune valeur par défaut n'est déduite. Exemple : 303 (crédit non affecté) → code produit CP."
+    colonnes: [Code produit, Libellé court Produit, Type contrat, Libellé court type contrat, Libellé long type contrat]
+    colonneCle: Type contrat
+    colonneValeur: Code produit
+    lignes:
+      - [CA, AUTO-CREDIT, "301", Crédit auto, Crédit auto]
+      - [CM, CONFO-CREDIT, "302", Crédit affecté hors auto, Crédit affecté hors auto]
+      - [CP et CP_SG, crédit non affecté, "303", Crédit non affecté, Crédit non affecté]
+      - [CP et CP_SG, crédit non affecté, "306", Crédit non affecté PS, Crédit non affecté PS]
+      - [CP et CP_SG, crédit non affecté, "304", Crédit non affecté hyp, Crédit non affecté hypothécaire]
+      - [CP et CP_SG, crédit non affecté, "305", Crédit non affecté RDC, Crédit non affecté - Rachat de créance]
+      - [LA, Leasing auto LOA, "401", LOA Véhicule, LOA Véhicule]
+      - [LA, Leasing auto LOA, "402", LOA hors Véhicule, LOA hors Véhicule]
+    choix: { "303": CP, "304": CP, "305": CP, "306": CP }
+    pointOuvert: "Point ouvert : pour 303 à 306, la table indique « CP et CP_SG » ; le code produit unique à transmettre doit être précisé par le métier. CP est transmis, conforme à l'exemple de la fiche."

@@ -48,4 +48,20 @@ class ImportFicheTest {
         assertThat(r.comparaisons).singleElement().satisfies(c -> assertThat(c.identique()).as(c.difference()).isTrue());
       }
     }
+
+    @Test void paragraphe7DeFpay01ImporteAvecLibellesEtChoixTrace() throws Exception {
+        var r = importer("FPAY-01");
+        var d = r.definition();
+        var ref = d.referentiels().get("typprd");
+        assertThat(ref.colonnes()).containsExactly("Code produit", "Libellé court Produit", "Type contrat", "Libellé court type contrat", "Libellé long type contrat");
+        assertThat(ref.lignes()).hasSize(8);
+        assertThat(ref.colonneCle()).isEqualTo("Type contrat");
+        assertThat(ref.colonneValeur()).isEqualTo("Code produit");
+        assertThat(ref.choix()).containsOnlyKeys("303", "304", "305", "306").containsValue("CP");
+        assertThat(ref.pointOuvert()).contains("CP_SG");
+        assertThat(r.avertissements()).anyMatch(a -> a.contains("CP et CP_SG") && a.contains("303"));
+        var livree = new ma.eqdom.middleware.moteur.RegistreFlux(java.nio.file.Path.of("target/aucun-flux-importe")).get("FPAY01").orElseThrow();
+        assertThat(d.transcos().get("typprd")).containsExactlyInAnyOrderEntriesOf(livree.transcos().get("typeContrat"));
+        assertThat(ReferentielsTestAcces.attendu(ref)).containsExactlyInAnyOrderEntriesOf(d.transcos().get("typprd"));
+    }
 }

@@ -114,7 +114,8 @@ public final class ImportFiche {
                 new DefinitionFlux.Sortie(sortie, ciB == null ? null : ciB.transport(), null, fichier, etapes.isEmpty() ? null : etapes, null, null,
                         sortie == Connecteur.BATCH_CSV ? chemin(ciB) : null),
                 mapping.isEmpty() ? null : mapping, transcos.isEmpty() ? null : transcos, codes, erreurs.isEmpty() ? null : erreurs,
-                sensibles.isEmpty() ? null : sensibles, exemples.isEmpty() ? null : exemples, notes);
+                sensibles.isEmpty() ? null : sensibles, exemples.isEmpty() ? null : exemples, notes,
+                referentiels.isEmpty() ? null : referentiels);
         Map<String, Integer> stats = new LinkedHashMap<>();
         List<RegleMapping> toutes = new ArrayList<>(mapping);
         etapes.forEach(e -> toutes.addAll(e.corps()));
@@ -130,6 +131,7 @@ public final class ImportFiche {
 
     private record TranscoAExtraire(String table, String cible, List<String> sources, String transfo) {}
     private final List<TranscoAExtraire> aExtraire = new ArrayList<>();
+    private final Map<String, DefinitionFlux.Referentiel> referentiels = new LinkedHashMap<>();
 
     /**
      * Remplit chaque table de correspondance à partir des tableaux de la fiche :
@@ -161,6 +163,20 @@ public final class ImportFiche {
                     }
                 }
                 if (v < 0 || cles.isEmpty()) continue;
+                Map<String, String> choix = new LinkedHashMap<>();
+                Map<String, List<String>> multiples = new LinkedHashMap<>();
+                for (List<String> r : t.lignes().subList(1, t.lignes().size())) {
+                    String cellule = cel(r, v), premier = cellule.split("\\s+")[0];
+                    String cleR = String.join("|", cles.stream().map(i -> cel(r, i).replace("(vide)", "")).toList());
+                    // Cellule à plusieurs codes (« CP et CP_SG », « CP / CP_SG ») : le premier est transmis, le choix est tracé
+                    if (!cleR.isEmpty() && cellule.matches("(?i)\\S+\\s*(et|ou|/|,)\\s*\\S+.*") && !premier.equalsIgnoreCase("à") && !premier.equalsIgnoreCase("selon")) {
+                        choix.put(cleR, premier);
+                        multiples.computeIfAbsent(cellule, k -> new ArrayList<>()).add(cleR);
+                    }
+                }
+                multiples.forEach((cellule, cs) -> avertissements.add("Table « " + x.table() + " » : la fiche indique « " + cellule + " » pour " + String.join(", ", cs)
+                        + " ; « " + cellule.split("\\s+")[0] + " » est transmis (premier code). Code unique à confirmer par le métier."));
+                referentiels.put(x.table(), referentiel(t, cel(t.entete(), cles.get(0)), cel(t.entete(), v), choix));
                 for (List<String> r : t.lignes().subList(1, t.lignes().size())) {
                     String valeur = cel(r, v).split("\\s+")[0];
                     String cle = String.join("|", cles.stream().map(i -> cel(r, i).replace("(vide)", "")).toList());
@@ -174,6 +190,20 @@ public final class ImportFiche {
             if (!trouve) avertissements.add("Table de correspondance « " + x.table() + " » à renseigner (" + x.transfo() + ").");
             else avertissements.add("Table « " + x.table() + " » extraite automatiquement (" + table.size() + " entrées) : à vérifier.");
         }
+    }
+
+    /** Recopie la table de la fiche, avec le texte qui la précède (description) et le « Point ouvert » qui la suit. */
+    private DefinitionFlux.Referentiel referentiel(Tableau t, String colCle, String colValeur, Map<String, String> choix) {
+        List<DocumentFiche.Bloc> blocs = doc.blocs();
+        int i = blocs.indexOf(t);
+        List<String> avant = new ArrayList<>();
+        for (int j = i - 1; j >= 0 && blocs.get(j) instanceof DocumentFiche.Paragraphe p && avant.size() < 4; j--) if (!p.texte().isBlank()) avant.add(0, p.texte().trim());
+        String po = null;
+        for (int j = i + 1; j < blocs.size() && j <= i + 3 && blocs.get(j) instanceof DocumentFiche.Paragraphe p; j++)
+            if (p.texte().trim().toLowerCase(Locale.ROOT).startsWith("point ouvert")) { po = p.texte().trim(); break; }
+        List<List<String>> lignes = t.lignes().subList(1, t.lignes().size()).stream().map(r -> r.stream().map(String::trim).toList()).toList();
+        return new DefinitionFlux.Referentiel(avant.isEmpty() ? null : String.join("\n", avant), t.entete().stream().map(String::trim).toList(),
+                colCle.isEmpty() ? null : colCle, colValeur.isEmpty() ? null : colValeur, lignes, choix.isEmpty() ? null : choix, po);
     }
 
     /** Valeurs de l'exemple : champ source → valeur, et "->colonne" → valeur attendue en sortie (fichier CSV). */

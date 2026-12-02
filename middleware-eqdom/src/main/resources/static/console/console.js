@@ -271,7 +271,7 @@ function ongletFiche() {
       ${d.sortie?.fichier?.trailer ? `<div class="doux" style="margin-top:6px">Trailer : <code>${esc(d.sortie.fichier.trailer)}</code></div>` : ''}
     </div>
     <div class="panneau"><h2 style="margin-top:0">Tables de correspondance (§ 7)</h2>
-      ${Object.entries(d.transcos || {}).map(([n, t]) => `<details><summary><b>${esc(n)}</b> <span class="doux">${Object.keys(t).length} entrées</span></summary><table>${Object.entries(t).map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td>${esc(v === '' ? '(vide)' : v)}</td></tr>`).join('')}</table></details>`).join('') || '<span class="doux">Aucune.</span>'}
+      ${Object.entries(d.transcos || {}).map(([n, t]) => tableCorrespondance(n, t, (d.referentiels || {})[n])).join('') || '<span class="doux">Aucune.</span>'}
     </div>
     <div class="panneau"><h2 style="margin-top:0">Catalogue des erreurs</h2><div class="defile"><table><thead><tr><th>Code</th><th>Niveau</th><th>Cause</th><th>Traitement</th><th>Rejeu</th></tr></thead><tbody>
       ${(d.erreurs || []).map(e => `<tr><td><b>${esc(e.code)}</b></td><td>${esc(e.niveau)}</td><td>${esc(e.cause)}</td><td>${esc(e.traitement)}</td><td>${esc(e.rejeu)}</td></tr>`).join('')}</tbody></table></div>
@@ -442,4 +442,21 @@ function dessinerConnecteur(c) {
       $('#cx-retour').innerHTML = `<div class="alerte" style="background:var(--ok-fond);color:var(--ok)">${esc(r.resultat)}</div>` + (r.reponse ? `<pre>${esc(r.reponse)}</pre>` : '') + (c.typeListener === 'Listener RabbitMQ' ? '<div class="doux">Les messages sont consommés de façon asynchrone : les compteurs se mettent à jour automatiquement.</div>' : '');
     } catch (e) { $('#cx-retour').innerHTML = `<div class="alerte ko">${esc(e.message)}</div>`; }
   });
+}
+
+/* Table de correspondance : la table de la fiche (§ 7) avec ses libellés, le code réellement transmis et le point ouvert. */
+function tableCorrespondance(nom, t, ref) {
+  const n = Object.keys(t).length;
+  if (!ref) return `<details><summary><b>${esc(nom)}</b> <span class="doux">${n} entrées</span></summary><table>${Object.entries(t).map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td>${esc(v === '' ? '(vide)' : v)}</td></tr>`).join('')}</table></details>`;
+  const ic = ref.colonnes.indexOf(ref.colonneCle), iv = ref.colonnes.indexOf(ref.colonneValeur);
+  const ecarts = ref.lignes.filter(l => t[l[ic]] !== ((ref.choix || {})[l[ic]] ?? l[iv])).length;
+  return `<details open><summary><b>${esc(nom)}</b> <span class="doux">${n} entrées · reçu : ${esc(ref.colonneCle)} → transmis : ${esc(ref.colonneValeur)}</span> ${ecarts ? puce(ecarts + ' écart(s) avec la fiche', 'ko') : puce('conforme à la fiche', 'ok')}</summary>
+    ${ref.description ? `<div class="doux" style="margin:6px 0">${esc(ref.description)}</div>` : ''}
+    <div class="defile"><table><thead><tr>${ref.colonnes.map((c, i) => `<th>${esc(c)}${i === ic ? ' <span class="puce cx">reçu</span>' : ''}${i === iv ? ' <span class="puce cx">transmis</span>' : ''}</th>`).join('')}<th>Code transmis par le middleware</th></tr></thead><tbody>
+    ${ref.lignes.map(l => { const k = l[ic], code = t[k], choix = (ref.choix || {})[k];
+      return `<tr>${l.map((c, i) => `<td>${i === ic || i === iv ? `<b>${esc(c)}</b>` : esc(c)}</td>`).join('')}<td>${code === undefined ? puce('absent', 'ko') : `<code>${esc(code)}</code>`}${choix ? ' <span class="puce att">choix à confirmer</span>' : ''}</td></tr>`; }).join('')}
+    <tr><td colspan="${ref.colonnes.length}" class="doux">Toute autre valeur de « ${esc(ref.colonneCle)} »</td><td>${puce('rejet E004', 'ko')}</td></tr>
+    </tbody></table></div>
+    ${ref.pointOuvert ? `<div class="alerte">${esc(ref.pointOuvert)}</div>` : ''}
+  </details>`;
 }

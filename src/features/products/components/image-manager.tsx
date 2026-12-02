@@ -5,7 +5,7 @@ import Image from "next/image";
 import { ArrowLeft, ArrowRight, ImagePlus, Link2, Loader2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { importProductImageAction, uploadProductImagesAction } from "@/features/products/actions";
+import { importProductImagesAction, uploadProductImagesAction } from "@/features/products/actions";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +28,7 @@ export function ImageManager({
   const [uploading, setUploading] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
   const [importUrl, setImportUrl] = React.useState("");
+  const [importErrors, setImportErrors] = React.useState<string[]>([]);
   const [dragOver, setDragOver] = React.useState(false);
   const [dragIndex, setDragIndex] = React.useState<number | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -52,15 +53,21 @@ export function ImageManager({
     }
   }
 
+  /** Import de plusieurs liens (un par ligne). Les liens en échec restent dans le champ. */
   async function importFromUrl() {
-    if (!importUrl.trim()) return;
+    const urls = importUrl
+      .split(/\s+/)
+      .map((u) => u.trim())
+      .filter(Boolean);
+    if (!urls.length) return;
     setImporting(true);
     try {
-      const result = await importProductImageAction(importUrl.trim());
+      const result = await importProductImagesAction(urls);
       notify(result);
       if (result.data) {
-        onChange([...imagesRef.current, result.data]);
-        setImportUrl("");
+        if (result.data.images.length) onChange([...imagesRef.current, ...result.data.images]);
+        setImportUrl(result.data.failed.map((f) => f.url).join("\n"));
+        setImportErrors(result.data.failed.map((f) => `${f.url.slice(0, 60)}… : ${f.reason}`));
       }
     } finally {
       setImporting(false);
@@ -195,33 +202,35 @@ export function ImageManager({
         </Button>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="flex-1">
+      <div className="space-y-3">
+        <label className="block">
           <span className="eyebrow mb-1 flex items-center gap-1.5 text-muted-foreground">
-            <Link2 className="size-3" /> Importer depuis un lien fournisseur
+            <Link2 className="size-3" /> Importer depuis des liens fournisseur (un par ligne, 12 max.)
           </span>
-          <input
-            type="url"
+          <textarea
             value={importUrl}
             onChange={(e) => setImportUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void importFromUrl();
-              }
-            }}
-            placeholder="https://…/photo.jpg"
-            className="h-10 w-full border-0 border-b border-foreground/30 bg-transparent text-sm font-light focus-visible:border-foreground focus-visible:outline-none"
+            rows={3}
+            placeholder={"https://fournisseur.com/photo-1.jpg\nhttps://fournisseur.com/photo-2.jpg"}
+            className="w-full border border-foreground/20 bg-transparent p-2 font-mono text-xs focus-visible:border-foreground focus-visible:outline-none"
           />
         </label>
+        {importErrors.length > 0 && (
+          <ul className="space-y-0.5 text-xs text-destructive" aria-live="polite">
+            {importErrors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        )}
         <Button
           type="button"
           variant="outline"
           size="sm"
           loading={importing}
+          disabled={!importUrl.trim()}
           onClick={() => void importFromUrl()}
         >
-          Importer
+          Importer les images
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">

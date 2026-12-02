@@ -240,3 +240,43 @@ export async function deleteProductAction(id: string): Promise<ActionResult> {
   revalidateCatalog(product.slug);
   return ok("Produit supprimé définitivement.");
 }
+
+/**
+ * Import groupé : plusieurs liens d'images fournisseur (un par ligne, 12 max).
+ * Traitement 3 par 3 ; chaque image est copiée sur notre stockage et normalisée.
+ * Renvoie les images importées et la liste des liens en échec (avec la raison).
+ */
+export async function importProductImagesAction(
+  urls: string[],
+): Promise<ActionResult<{ images: { url: string }[]; failed: { url: string; reason: string }[] }>> {
+  await requireStaff("products:manage");
+  const list = [
+    ...new Set((Array.isArray(urls) ? urls : []).map((u) => String(u).trim()).filter(Boolean)),
+  ].slice(0, 12);
+  if (!list.length) return fail("Collez au moins un lien d'image.");
+
+  const results: ({ url: string } | { failed: string; reason: string })[] = [];
+  for (let i = 0; i < list.length; i += 3) {
+    const batch = await Promise.all(
+      list.slice(i, i + 3).map(async (link) => {
+        if (link.length > 2000) return { failed: link, reason: "Lien trop long." };
+        try {
+          const { buffer } = await safeFetchBuffer(link, { maxBytes: MAX_IMAGE_BYTES });
+          return { url: await processAndStoreImage(buffer) };
+        } catch (e) {
+          const reason =
+            e instanceof SafeFetchError || e instanceof ImageError ? e.message : "Import impossible.";
+          if (!(e instanceof SafeFetchError || e instanceof ImageError)) console.error("[import]", e);
+          return { failed: link, reason };
+        }
+      }),
+    );
+    results.push(...batch);
+  }
+  const images = results.flatMap((r) => ("url" in r ? [{ url: r.url }] : []));
+  const failed = results.flatMap((r) => ("failed" in r ? [{ url: r.failed, reason: r.reason }] : []));
+  const message = images.length
+    ? `${images.length} image(s) importée(s).${failed.length ? ` ${failed.length} lien(s) en échec, restés dans le champ.` : ""}`
+    : `Aucune image importée : ${failed[0]?.reason ?? "erreur"}`;
+  return { ok: images.length > 0, message, data: { images, failed } };
+}

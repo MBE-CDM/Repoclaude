@@ -64,9 +64,10 @@ async function confirm(p, label = "Confirmer") {
   await p.fill('input[placeholder="ex. Beige"]', "Sable");
   await p.getByRole("button", { name: "Ajouter", exact: true }).click();
   check("Générateur : 4 variantes S-XL", (await p.locator('input[aria-label="SKU"]').count()) === 4);
-  await p.fill('input[placeholder="https://…/photo.jpg"]', "http://127.0.0.1/x.jpg");
-  await p.getByRole("button", { name: "Importer" }).click();
-  check("Import par lien : IP locale refusée (SSRF)", await toast(p, "Adresse non autorisée"));
+  await p.locator("textarea[placeholder^='https://fournisseur']").fill("http://127.0.0.1/x.jpg\nhttp://169.254.169.254/latest");
+  await p.getByRole("button", { name: "Importer les images" }).click();
+  check("Import groupé par liens : adresses internes refusées (SSRF)", await toast(p, "Adresse non autorisée"));
+  check("Import groupé : liens en échec conservés avec la raison", (await p.locator("textarea[placeholder^='https://fournisseur']").inputValue()).split("\n").length === 2);
   await p.getByRole("button", { name: "Créer le produit" }).click();
   check("Création : notification", await toast(p, "Produit créé."));
   await p.waitForURL(/\/admin\/produits\/c[a-z0-9]+$/);

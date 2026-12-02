@@ -1,0 +1,169 @@
+code: FPAY06
+libelle: Intégration des paiements reçus
+version: v0.5
+fiche: Fiche_Unitaire_INT-01_FPAY-06_Integration_Paiements_Recus_v0.5.docx
+statut: VALIDE
+pattern:
+  entree: REST_JSON
+  sortie: REST_JSON
+  cardinalite: "1 appel → 3 API chaînées"
+  description: "Le Hub appelle l'API du middleware (CI-06-A, synchrone) ; le middleware enchaîne les 3 API dépôts de XLoan – création, intégration, validation – avec reprise à l'étape (CI-06-B) et répond au Hub."
+
+entree:
+  type: REST_JSON
+  mode: synchrone, unitaire
+  endpoint: "POST https://<hôte middleware>/fpay06/v1/paiements-recus (Authorization, Idempotency-Key, X-Correlation-Id)"
+  politiqueAnomalie: REJETER
+  repertoire: /fpay06/v1/paiements-recus
+  cleDoublon: "{id_avis}|{code_banque}|{date_operation}|{montant}"
+  champs:
+    - { nom: eventId, type: UUID, obligatoire: true }
+    - { nom: eventType, type: STRING, obligatoire: true, valeurs: [FPAY06_PAIEMENT_RECU] }
+    - { nom: occurredAt, type: DATETIME, obligatoire: true }
+    - { nom: correlationId, type: STRING, obligatoire: true, longueurMax: 50 }
+    - { nom: id_avis, type: STRING, obligatoire: true, longueurMax: 50 }
+    - { nom: code_banque, type: STRING, obligatoire: true, regex: "\\d{3}" }
+    - { nom: agence, type: STRING, obligatoire: true, regex: "\\d{3}" }
+    - { nom: date_operation, type: DATE, format: yyyy-MM-dd, obligatoire: true }
+    - { nom: date_reception, type: DATE, format: yyyy-MM-dd, obligatoire: true }
+    - { nom: montant, type: STRING, obligatoire: true, regex: "\\d{16}" }
+    - { nom: mode_reglement, type: STRING, obligatoire: true, longueurMax: 20 }
+    - { nom: numero_reglement, type: STRING, obligatoire: true, longueurMax: 30 }
+    - { nom: banque, type: STRING, longueurMax: 50 }
+    - { nom: no_jointure_id_cbs, type: STRING, longueurMax: 50 }
+    - { nom: id_comptable_sage, type: STRING, longueurMax: 50 }
+
+sortie:
+  type: REST_JSON
+  mode: 3 appels synchrones séquentiels, timeout 10 s, reprise à l'étape suivant la dernière réussie
+  endpoint: "https://xloan.eqdom.local"
+  etapes:
+    - nom: API1
+      methode: POST
+      chemin: "/deposits"
+      entetes:
+        Authorization: "Bearer <jeton OAuth2 Keycloak client FPAY-06>"
+        X-Correlation-Id: "{correlationId}"
+        Idempotency-Key: "{id_avis}|{code_banque}|{date_operation}|{montant}-CRE"
+      corps:
+        - { cible: companyId, constante: EQDOM }
+        - { cible: externalReference, source: id_avis, obligatoire: true }
+        - { cible: bankCode, source: code_banque, obligatoire: true }
+        - { cible: branchCode, modele: "{code_banque}|{agence}", transformations: ["transco(banqueAgence)"], obligatoire: true }
+        - { cible: paymentMethod, source: mode_reglement, transformations: ["transco(modesReglement)"], obligatoire: true }
+        - { cible: depositeTypeCode, source: numero_reglement, obligatoire: true }
+        - { cible: transactionDate, source: date_operation, transformations: ["date(yyyy-MM-dd,dd/MM/yyyy)"], obligatoire: true }
+        - { cible: valueDate, source: date_reception, transformations: ["date(yyyy-MM-dd,dd/MM/yyyy)"], obligatoire: true }
+        - { cible: amount, source: montant, transformations: ["diviser(100)", "decimal(2)"], type: NUMBER, obligatoire: true }
+      extraire: { depositId: /depositId }
+      codes: { succes: [200, 201], rejet: [400, 404, 422], retry: [500, 502, 503, 504] }
+      codeRejet: E008
+      tentatives: 3
+      simulation: { statut: 201, corps: '{"depositId": "DEP-2026-000123"}' }
+    - nom: API2
+      methode: POST
+      chemin: "/deposits/{@etape.API1.depositId}/payments"
+      entetes:
+        X-Correlation-Id: "{correlationId}"
+        Idempotency-Key: "{id_avis}|{code_banque}|{date_operation}|{montant}-INT"
+      corps:
+        - { cible: "payments[0].lineNumber", constante: "1", type: INTEGER }
+        - { cible: "payments[0].debitId", source: id_avis, obligatoire: true }
+        - { cible: "payments[0].amount", source: montant, transformations: ["diviser(100)", "decimal(2)"], type: NUMBER, obligatoire: true }
+        - { cible: "payments[0].paymentDate", source: date_reception, transformations: ["date(yyyy-MM-dd,dd/MM/yyyy)"], obligatoire: true }
+      codes: { succes: [200, 201], rejet: [400, 404, 422], retry: [500, 502, 503, 504] }
+      codeRejet: E009
+      tentatives: 3
+      simulation: { statut: 200, corps: "{}" }
+    - nom: API3
+      methode: POST
+      chemin: "/deposits/{@etape.API1.depositId}/validate"
+      entetes:
+        X-Correlation-Id: "{correlationId}"
+        Idempotency-Key: "{id_avis}|{code_banque}|{date_operation}|{montant}-VAL"
+      corps:
+        - { cible: controlAmount, source: montant, transformations: ["diviser(100)", "decimal(2)"], type: NUMBER, obligatoire: true }
+        - { cible: controlCount, constante: "1", type: INTEGER }
+      extraire: { imputationRef: /imputationRef }
+      codes: { succes: [200, 201], rejet: [400, 404, 422], retry: [500, 502, 503, 504] }
+      codeRejet: E010
+      tentatives: 3
+      simulation: { statut: 200, corps: '{"imputationRef": "IMP-2026-000456"}' }
+  reponse:
+    statutSucces: 201
+    statuts: { validation: 400, transco: 422, rejetCible: 422, technique: 503, doublon: 409 }
+    corps:
+      - { cible: status, modele: "{@statutReponse}" }
+      - { cible: depositId, modele: "{@etape.API1.depositId}" }
+      - { cible: imputationRef, modele: "{@etape.API3.imputationRef}" }
+      - { cible: step, modele: "{@etapeReussie}", transformations: ["transco(etapes)"] }
+      - { cible: errorCode, modele: "{@codeErreur}" }
+      - { cible: errorMessage, modele: "{@message}" }
+      - { cible: correlationId, source: correlationId }
+
+transcos:
+  modesReglement:   # § 7 – valeurs paymentMethod « à fournir par OPEN » : identité provisoire
+    NAPS: NAPS
+    WAFACASH: WAFACASH
+    VIREMENT: VIREMENT
+    VERSEMENT_AGENCE: VERSEMENT_AGENCE
+    RELEVE_EBICS: RELEVE_EBICS
+  banqueAgence:     # § 7 – "<code_banque>|<agence>" → branchCode (table complète à fournir par OPEN / Hub)
+    "007|780": "780"
+  etapes:
+    API1: CREATE
+    API2: INTEGRATE
+    API3: VALIDATE
+
+codesErreur: { structure: E001, obligatoire: E002, format: E003, transco: E004, doublon: E005, technique: E006 }
+
+erreurs:
+  - { code: FPAY06-E001, niveau: "400", cause: "JSON invalide ou non conforme au schéma", traitement: Rejet, rejeu: "Correction Hub" }
+  - { code: FPAY06-E002, niveau: "400", cause: "Champ obligatoire absent", traitement: Rejet, rejeu: "Correction Hub" }
+  - { code: FPAY06-E003, niveau: "400", cause: "Type, longueur ou format invalide", traitement: Rejet, rejeu: "Correction Hub" }
+  - { code: FPAY06-E004, niveau: "422", cause: "Valeur absente de la table des modes ou de la table banque / agence", traitement: Rejet, rejeu: "Après mise à jour de la table" }
+  - { code: FPAY06-E005, niveau: "409", cause: "Paiement déjà traité jusqu'à l'API-3", traitement: "Références existantes renvoyées", rejeu: "Sans objet" }
+  - { code: FPAY06-E006, niveau: "503", cause: "XLoan indisponible ou timeout après retries", traitement: "Étape atteinte conservée", rejeu: "Rejeu Hub, reprise à l'étape" }
+  - { code: FPAY06-E007, niveau: "503", cause: "Authentification XLoan refusée (401 / 403)", traitement: Alerte, rejeu: "Rejeu Hub après correction" }
+  - { code: FPAY06-E008, niveau: "422", cause: "Rejet XLoan sur l'API-1", traitement: "Aucun dépôt créé", rejeu: "Après analyse" }
+  - { code: FPAY06-E009, niveau: "422", cause: "Rejet XLoan sur l'API-2", traitement: "Dépôt non validé, alerte", rejeu: "Après analyse" }
+  - { code: FPAY06-E010, niveau: "422", cause: "Rejet XLoan sur l'API-3", traitement: "Dépôt non validé, alerte", rejeu: "Après analyse" }
+  - { code: FPAY06-E011, niveau: "422", cause: "Reprise impossible : depositId introuvable ou état incohérent", traitement: "Analyse exploitation", rejeu: "Après analyse" }
+
+champsSensibles: [numero_reglement, id_avis]
+
+exemples:
+  - nom: Paiement par virement (généré depuis la table CI-06-A)
+    origine: "généré – la fiche ne contient pas d'exemple JSON ; valeurs tirées des exemples du § 6 (007 / 780, 0000000000100000 → 1000.00, 2026-10-05 → 05/10/2026)"
+    options: { dateTraitement: "2026-10-05T10:15:30" }
+    entree: |
+      { "eventId": "3f1c2a9e-8b7d-4c21-9a55-1d2e3f4a5b6c", "eventType": "FPAY06_PAIEMENT_RECU",
+        "occurredAt": "2026-10-05T10:15:00Z", "correlationId": "900012345",
+        "id_avis": "900012345", "code_banque": "007", "agence": "780",
+        "date_operation": "2026-10-05", "date_reception": "2026-10-05", "montant": "0000000000100000",
+        "mode_reglement": "VIREMENT", "numero_reglement": "VIR-2026-000123" }
+    sortiesAttendues:
+      - sortie: "API1#1"
+        contenu: |
+          { "companyId": "EQDOM", "externalReference": "900012345", "bankCode": "007", "branchCode": "780",
+            "paymentMethod": "VIREMENT", "depositeTypeCode": "VIR-2026-000123",
+            "transactionDate": "05/10/2026", "valueDate": "05/10/2026", "amount": 1000.00 }
+      - sortie: "API2#1"
+        contenu: '{ "payments": [ { "lineNumber": 1, "debitId": "900012345", "amount": 1000.00, "paymentDate": "05/10/2026" } ] }'
+      - sortie: "API3#1"
+        contenu: '{ "controlAmount": 1000.00, "controlCount": 1 }'
+      - sortie: "reponse#1"
+        contenu: '{ "status": "VALIDATED", "depositId": "DEP-2026-000123", "imputationRef": "IMP-2026-000456", "step": "VALIDATE", "correlationId": "900012345" }'
+  - nom: Agence absente de la table banque / agence (422)
+    origine: scénario RES-01 de la fiche
+    options: { dateTraitement: "2026-10-05T10:15:30" }
+    entree: |
+      { "eventId": "3f1c2a9e-8b7d-4c21-9a55-1d2e3f4a5b6d", "eventType": "FPAY06_PAIEMENT_RECU",
+        "occurredAt": "2026-10-05T10:15:00Z", "correlationId": "900012399",
+        "id_avis": "900012399", "code_banque": "011", "agence": "123",
+        "date_operation": "2026-10-05", "date_reception": "2026-10-05", "montant": "0000000000050000",
+        "mode_reglement": "NAPS", "numero_reglement": "NAPS-778899" }
+
+notes:
+  - "PO (OPEN) : noms définitifs des 3 endpoints et des champs XLoan ; valeurs paymentMethod et table branchCode."
+  - "La reprise à l'étape (état persistant id_avis ↔ depositId) est simulée dans la console : choisir l'étape en échec avec les réponses simulées."

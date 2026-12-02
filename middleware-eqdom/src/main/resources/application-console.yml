@@ -1,0 +1,41 @@
+# Profil « console » : console web de test des flux (systèmes cibles simulés, rien n'est envoyé).
+# Lancement : ./mvnw spring-boot:run -Dspring-boot.run.profiles=console  puis  http://localhost:8090/console/
+spring:
+  main.web-application-type: servlet
+  rabbitmq:                                   # broker sur lequel XLoan publie (docker run … rabbitmq:3.13-management)
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    connection-timeout: 3s
+  servlet.multipart: { max-file-size: 20MB, max-request-size: 20MB }
+server:
+  error.include-message: always
+  port: ${CONSOLE_PORT:8090}
+  address: ${CONSOLE_ADRESSE:127.0.0.1}   # console de test : accessible uniquement depuis le poste
+middleware:
+  flux.repertoire: ${MIDDLEWARE_FLUX:flux-importes}   # flux ajoutés par l'import de nouvelles fiches
+  # Connecteurs : un listener par flux (file RabbitMQ, répertoire surveillé, API exposée) – page « Connecteurs » de la console.
+  connecteurs:
+    actif: true
+    repertoire: ${MIDDLEWARE_DONNEES:donnees-connecteurs}       # lots en cours, clés de doublon, archives
+    racine-entree: ${MIDDLEWARE_SFTP_ENTREE:donnees-connecteurs/sftp-middleware}   # /in/fpay-02 … (SFTP du middleware)
+    mode-rest: SIMULATION          # appels REST sortants simulés tant que les API cibles ne sont pas livrées
+    scrutation: 5s
+    depot:
+      mode: ${MIDDLEWARE_DEPOT:LOCAL}                           # LOCAL (recette, poste) ou SFTP (Hub de paiement)
+      racine-locale: ${MIDDLEWARE_DEPOT_LOCAL:donnees-connecteurs/sftp-hub}
+      host: ${HUB_SFTP_HOST:}
+      user: ${HUB_SFTP_USER:}
+      clee-privee: ${HUB_SFTP_CLE:}
+    flux:
+      FPAY01: { demarrage-auto: false, cutoff: "" }   # ex. "0 0 18 * * MON-FRI" : clôture du lot à 18 h
+      FPAY05: { demarrage-auto: false, cutoff: "" }
+fimp01:
+  cli.actif: false
+  # Valeurs factices : la console n'exécute pas le job FIMP01 de production.
+  infocentre: { url: "jdbc:h2:mem:infocentre-console", username: sa, password: "" }
+  batch-csv:
+    transport: CFT
+    cft: { part: CONSOLE, idf: CONSOLE }

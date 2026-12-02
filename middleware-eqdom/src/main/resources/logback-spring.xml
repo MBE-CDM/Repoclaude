@@ -1,0 +1,15 @@
+<configuration>
+  <!-- Journal JSON : traceId, dateArrete et fichier (MDC) sur chaque ligne ; aucune donnée sensible n'est journalisée. -->
+  <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+      <includeMdcKeyName>traceId</includeMdcKeyName>
+      <includeMdcKeyName>dateArrete</includeMdcKeyName>
+      <includeMdcKeyName>fichier</includeMdcKeyName>
+      <customFields>{"flux":"FIMP01","application":"middleware-fimp01"}</customFields>
+    </encoder>
+  </appender>
+  <logger name="com.zaxxer.hikari" level="WARN"/>
+  <logger name="org.springframework.amqp" level="WARN"/>
+  <logger name="net.schmizz" level="WARN"/>
+  <root level="INFO"><appender-ref ref="JSON"/></root>
+</configuration>

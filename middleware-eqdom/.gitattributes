@@ -1,0 +1,4 @@
+# Scripts Windows en CRLF, scripts Unix en LF (fonctionnent après un clone sous Windows comme sous macOS/Linux)
+*.cmd text eol=crlf
+*.sh  text eol=lf
+mvnw  text eol=lf

@@ -1,0 +1,12 @@
+# Environnement PREPROD – valeurs non secrètes ; secrets fournis par variables d'environnement / coffre.
+fimp01:
+  infocentre:
+    url: ${INFOCENTRE_URL:jdbc:oracle:thin:@//infocentre.preprod.eqdom.local:1521/INFOC}
+  batch-csv:
+    sftp:
+      host: ${HUB_SFTP_HOST:sftp.hub-paiement.preprod.local}
+  rest:
+    url-base: ${HUB_API_URL:https://api.hub-paiement.preprod.local}
+spring:
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq.preprod.eqdom.local}

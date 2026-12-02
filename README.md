@@ -10,7 +10,13 @@ Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · PostgreSQL
 Prérequis : Node.js ≥ 18.18, PostgreSQL ≥ 14.
 
 ```bash
-cp .env.example .env        # puis renseigner DATABASE_URL et AUTH_SECRET
+cp .env.example .env
+openssl rand -base64 32
+```
+
+Coller la valeur générée dans `AUTH_SECRET` du fichier `.env`, et vérifier `DATABASE_URL`. Puis :
+
+```bash
 npm install && npx prisma migrate dev && npx prisma db seed && npm run dev
 ```
 

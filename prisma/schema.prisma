@@ -286,8 +286,11 @@ model Order {
   promotionId String?
   promoCode   String? // copie du code appliqué
   status      OrderStatus @default(EN_ATTENTE)
+  adminNote   String? // note interne (ex. numéro de suivi transporteur)
   // Marqueur d'idempotence : stock décrémenté une seule fois
   stockDecrementedAt DateTime?
+  // Marqueur d'idempotence : stock remis en place une seule fois (annulation/remboursement)
+  restockedAt DateTime?
   paidAt      DateTime?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt

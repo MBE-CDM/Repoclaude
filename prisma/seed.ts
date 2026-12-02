@@ -9,7 +9,7 @@
  * Les images sont des visuels SVG générés localement (public/images/seed)
  * afin que le projet fonctionne sans dépendance réseau.
  */
-import { PrismaClient, Gender, Role, Size, PromotionType } from "@prisma/client";
+import { PrismaClient, Gender, Role, Size, PromotionType, OrderStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -504,9 +504,145 @@ async function main() {
     ],
   });
 
+  // --- Commandes de démonstration (tableau de bord, écrans commandes) -------
+  const orderCount = await seedOrders();
+
+  // Un produit entièrement en rupture, pour l'indicateur du tableau de bord
+  await prisma.productVariant.updateMany({
+    where: { product: { slug: "doudoune-legere-sans-manches" } },
+    data: { stock: 0 },
+  });
+
   console.log(
-    `✅ Seed terminé : 4 utilisateurs, ${CATEGORIES.length} catégories, ${PRODUCTS.length} produits, ${variantCount} variantes, 2 codes promo.`,
+    `✅ Seed terminé : 4 utilisateurs, ${CATEGORIES.length} catégories, ${PRODUCTS.length} produits, ${variantCount} variantes, 2 codes promo, ${orderCount} commandes.`,
   );
+}
+
+/**
+ * ~24 commandes réparties sur 30 jours (clients et invités, tous statuts).
+ * Le stock n'est pas décrémenté ici : ce sont des données d'historique.
+ */
+async function seedOrders(): Promise<number> {
+  const clients = await prisma.user.findMany({ where: { role: Role.CLIENT }, include: { addresses: true } });
+  const variants = await prisma.productVariant.findMany({ include: { product: true } });
+  const guests = [
+    {
+      email: "karim.b@example.com",
+      name: "Karim Bennani",
+      city: "Rabat",
+      postal: "10000",
+      country: "MA",
+      line1: "5 avenue Mohammed V",
+    },
+    {
+      email: "sara.l@example.com",
+      name: "Sara Lahlou",
+      city: "Marrakech",
+      postal: "40000",
+      country: "MA",
+      line1: "21 rue de la Liberté",
+    },
+    {
+      email: "emma.d@example.com",
+      name: "Emma Dubois",
+      city: "Lyon",
+      postal: "69002",
+      country: "FR",
+      line1: "3 quai Saint-Antoine",
+    },
+  ];
+  // Statuts : les plus anciennes sont livrées, les récentes payées / en attente
+  const plan: OrderStatus[] = [
+    "LIVREE",
+    "LIVREE",
+    "LIVREE",
+    "LIVREE",
+    "REMBOURSEE",
+    "LIVREE",
+    "LIVREE",
+    "ANNULEE",
+    "LIVREE",
+    "EXPEDIEE",
+    "LIVREE",
+    "EXPEDIEE",
+    "EXPEDIEE",
+    "PAYEE",
+    "EXPEDIEE",
+    "PAYEE",
+    "ANNULEE",
+    "PAYEE",
+    "PAYEE",
+    "EN_ATTENTE",
+    "PAYEE",
+    "PAYEE",
+    "EN_ATTENTE",
+    "PAYEE",
+  ];
+  const DAY = 24 * 3600 * 1000;
+  for (const [i, status] of plan.entries()) {
+    // Les 4 dernières commandes sont passées aujourd'hui
+    const daysAgo =
+      i >= plan.length - 4 ? 0 : Math.round(((plan.length - 4 - i) / (plan.length - 4)) * 29) + 1;
+    const createdAt = new Date(Date.now() - daysAgo * DAY - Math.floor(rand() * 8) * 3600 * 1000);
+    const lines = Array.from(
+      { length: 1 + Math.floor(rand() * 3) },
+      () => variants[Math.floor(rand() * variants.length)]!,
+    );
+    const unique = [...new Map(lines.map((v) => [v.id, v])).values()];
+    const items = unique.map((v) => ({
+      variantId: v.id,
+      quantity: 1 + Math.floor(rand() * 2),
+      unitPrice: v.product.salePrice ?? v.product.price,
+      productName: v.product.name,
+      size: v.size,
+      color: v.color,
+      sku: v.sku,
+    }));
+    const subtotal = items.reduce((sum, it) => sum + it.unitPrice * it.quantity, 0);
+    const shippingFee = subtotal >= 50000 ? 0 : 3000;
+    const total = subtotal + shippingFee;
+
+    const client = i % 3 !== 2 ? clients[i % clients.length] : undefined;
+    const guest = guests[i % guests.length]!;
+    const address = client?.addresses[0];
+    const paid = status !== "EN_ATTENTE" && status !== "ANNULEE";
+
+    await prisma.order.create({
+      data: {
+        number: `CMD-${createdAt.toISOString().slice(0, 10).replace(/-/g, "")}-${String(i + 1).padStart(4, "0")}`,
+        userId: client?.id,
+        email: client?.email ?? guest.email,
+        phone: client?.phone,
+        shippingFullName: address?.fullName ?? guest.name,
+        shippingLine1: address?.line1 ?? guest.line1,
+        shippingCity: address?.city ?? guest.city,
+        shippingPostalCode: address?.postalCode ?? guest.postal,
+        shippingCountry: address?.country ?? guest.country,
+        subtotal,
+        shippingFee,
+        total,
+        status,
+        paidAt: paid ? createdAt : null,
+        stockDecrementedAt: paid ? createdAt : null,
+        restockedAt: status === "REMBOURSEE" ? new Date(createdAt.getTime() + 3 * DAY) : null,
+        createdAt,
+        items: { create: items },
+        payments: paid
+          ? {
+              create: {
+                gateway: "CMI",
+                transactionId: `SEED-${i + 1}`,
+                status: status === "REMBOURSEE" ? "REMBOURSE" : "REUSSI",
+                amount: total,
+                rawResponse: { seed: true, ProcReturnCode: "00", Response: "Approved" },
+                createdAt,
+              },
+            }
+          : undefined,
+      },
+    });
+  }
+  return plan.length;
 }
 
 main()

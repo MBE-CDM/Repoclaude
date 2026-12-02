@@ -3,7 +3,7 @@
 Boutique en ligne de vêtements du quotidien (homme / femme) pour le Maroc et l'international.
 Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · PostgreSQL · Prisma · Auth.js · CMI.
 
-> Avancement : **Étapes 1 (initialisation) et 2 (authentification) terminées.** Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
+> Avancement : **Étapes 1 (initialisation), 2 (authentification) et 3 (back-office) terminées.** Direction artistique « Lin & Encre » (voir `/design`). Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
 
 ## Démarrage rapide
 
@@ -50,6 +50,32 @@ Codes promo de test : `BIENVENUE10` (-10 %), `ETE50` (-50 MAD dès 400 MAD).
 - Mot de passe oublié : jeton aléatoire de 256 bits, stocké haché, valable 1 h, usage unique.
   Sans SMTP configuré, l'email s'affiche dans la console du serveur.
 - Validation des entrées avec Zod (`src/features/auth/schemas.ts`), messages en français.
+
+## Back-office (`/admin`)
+
+| Section      | Contenu                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| Tableau de bord | CA du jour / du mois (fuseau `Africa/Casablanca`), commandes, ruptures, stock faible, 5 dernières commandes |
+| Produits     | Recherche + filtres, création / édition, prix barré, images (envoi, import par lien, recadrage 4:5 WebP, réordonnancement), variantes et stock, suppression logique si déjà commandé |
+| Catégories   | CRUD en fenêtre modale (genre, sous-catégories)                                                    |
+| Promotions   | Codes promo (% ou montant, dates, minimum, utilisations max.)                                     |
+| Commandes    | Filtres, fiche, changement de statut (remise en stock idempotente), note interne, export CSV (Excel FR) |
+| Clients      | Liste, fiche, historique, activation (ADMIN)                                                      |
+| Équipe       | Comptes ADMIN / MANAGER (ADMIN)                                                                   |
+| Paramètres   | Mode maintenance, frais et seuil de livraison (ADMIN)                                             |
+
+**Stockage des images** : `STORAGE_DRIVER=local` (dev, `public/uploads`) ou `s3` (production : S3, Cloudflare R2,
+Scaleway… via `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_URL`).
+L'import par lien est protégé contre le SSRF (adresses internes refusées, taille et délai limités).
+
+## Tests de bout en bout
+
+```bash
+npm run build && npx next start -p 3100 > server.log 2>&1 &
+node tests/e2e/auth.cjs server.log
+node tests/e2e/admin.cjs chemin/vers/une-photo.jpg
+npx prisma db seed   # les tests modifient les données : on recharge ensuite
+```
 
 ## Conventions
 

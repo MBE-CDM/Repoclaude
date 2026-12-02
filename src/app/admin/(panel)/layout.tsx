@@ -1,21 +1,34 @@
-import { LogoutButton } from "@/features/auth/components/logout-button";
+import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { logoutAction } from "@/features/auth/actions";
 import { requireStaff } from "@/lib/auth/guards";
 
-/** Gabarit du back-office — provisoire (barre latérale complète à l'étape 3). */
+const ROLE_LABEL = { ADMIN: "Administrateur", MANAGER: "Manager", CLIENT: "Client" } as const;
+
+/** Gabarit du back-office : barre latérale + zone de contenu. */
 export default async function AdminPanelLayout({ children }: { children: React.ReactNode }) {
   const user = await requireStaff();
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex h-14 items-center justify-between border-b bg-background px-4">
-        <span className="font-semibold">Back-office</span>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-muted-foreground">
-            {user.firstName} · <span className="font-medium text-foreground">{user.role}</span>
-          </span>
-          <LogoutButton redirectTo="/admin/login" />
-        </div>
-      </header>
-      <main className="flex-1 p-4 md:p-8">{children}</main>
+    <div className="min-h-screen lg:pl-64">
+      <AdminSidebar
+        role={user.role}
+        footer={
+          <div className="space-y-3">
+            <div className="min-w-0 text-sm">
+              <p className="truncate">
+                {user.firstName} {user.lastName}
+              </p>
+              <p className="eyebrow text-background/50">{ROLE_LABEL[user.role]}</p>
+            </div>
+            <form action={logoutAction}>
+              <input type="hidden" name="redirectTo" value="/admin/login" />
+              <button type="submit" className="eyebrow text-background/60 hover:text-background">
+                Déconnexion
+              </button>
+            </form>
+          </div>
+        }
+      />
+      <main className="mx-auto max-w-[1400px] p-4 md:p-8 lg:p-10">{children}</main>
     </div>
   );
 }

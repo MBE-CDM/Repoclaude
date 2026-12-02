@@ -60,8 +60,8 @@ async function login(page, url, email, password) {
   c = await ctx(); p = await c.newPage();
   await login(p, B + "/admin/login", "manager@boutique.ma", "Client123!");
   check("Manager → /admin", p.url() === B + "/admin", p.url());
-  const txt = await p.textContent("body");
-  check("Manager : Produits autorisés / Paramètres non", /ProduitsAutorisé/.test(txt) && /Paramètres—/.test(txt));
+  const nav = await p.locator("aside nav").textContent();
+  check("Manager : menu Produits oui / Paramètres non", nav.includes("Produits") && !nav.includes("Paramètres"));
   await p.goto(B + "/admin/parametres"); check("Manager sur /admin/parametres → interdit", p.url().includes("/admin?error=forbidden") && (await p.textContent("body")).includes("droits nécessaires"), p.url());
   await p.goto(B + "/admin/utilisateurs"); check("Manager sur /admin/utilisateurs → interdit", p.url().includes("error=forbidden"), p.url());
   await c.close();

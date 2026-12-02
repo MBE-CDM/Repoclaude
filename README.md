@@ -3,7 +3,7 @@
 Boutique en ligne de vêtements du quotidien (homme / femme) pour le Maroc et l'international.
 Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · PostgreSQL · Prisma · Auth.js · CMI.
 
-> Avancement : **Étapes 1 (initialisation), 2 (authentification) et 3 (back-office) terminées.** Direction artistique « Lin & Encre » (voir `/design`). Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
+> Avancement : **Étapes 1 à 4 terminées** (initialisation, authentification, back-office, vitrine). Direction artistique « Lin & Encre » (voir `/design`). Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
 
 ## Démarrage rapide
 
@@ -51,6 +51,19 @@ Codes promo de test : `BIENVENUE10` (-10 %), `ETE50` (-50 MAD dès 400 MAD).
   Sans SMTP configuré, l'email s'affiche dans la console du serveur.
 - Validation des entrées avec Zod (`src/features/auth/schemas.ts`), messages en français.
 
+## Vitrine
+
+| URL | Contenu |
+| --- | --- |
+| `/` | Accueil : hero, univers Femme / Homme, nouveautés, promotions, sélection |
+| `/femme`, `/homme`, `/femme/robes`… | Catalogue : filtres (taille, couleur, prix, promo), tri, pagination |
+| `/promotions`, `/nouveautes`, `/recherche?q=` | Sélections et recherche |
+| `/produit/[slug]` | Fiche : galerie, couleur / taille (épuisées barrées), guide des tailles, données structurées |
+| `/panier` | Quantités, code promo, récapitulatif TTC (calculé côté serveur) |
+
+Panier persistant : cookie httpOnly pour les visiteurs, rattaché au compte une fois connecté (fusion automatique).
+Les règles de prix sont centralisées dans `src/features/cart/pricing.ts` (`npx tsx tests/unit/pricing.check.ts`).
+
 ## Back-office (`/admin`)
 
 | Section      | Contenu                                                                                           |
@@ -74,6 +87,7 @@ L'import par lien est protégé contre le SSRF (adresses internes refusées, tai
 npm run build && npx next start -p 3100 > server.log 2>&1 &
 node tests/e2e/auth.cjs server.log
 node tests/e2e/admin.cjs chemin/vers/une-photo.jpg
+node tests/e2e/shop.cjs
 npx prisma db seed   # les tests modifient les données : on recharge ensuite
 ```
 

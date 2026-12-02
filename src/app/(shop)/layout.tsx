@@ -1,6 +1,9 @@
 import { MaintenancePage } from "@/components/layout/maintenance-page";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { CartProvider } from "@/features/cart/cart-context";
+import { MiniCart } from "@/features/cart/mini-cart";
+import { getCartView } from "@/features/cart/server";
 import { getSettings } from "@/features/settings/queries";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { isStaff } from "@/lib/auth/permissions";
@@ -15,16 +18,28 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
 
   if (settings.maintenanceMode && !staff) return <MaintenancePage message={settings.maintenanceMessage} />;
 
+  const cart = await getCartView();
   return (
-    <div className="flex min-h-screen flex-col">
-      {settings.maintenanceMode && (
-        <div className="eyebrow bg-accent px-4 py-2 text-center text-accent-foreground">
-          Mode maintenance actif — seuls les membres de l&apos;équipe voient la boutique
-        </div>
-      )}
-      <SiteHeader />
-      <main className="flex-1">{children}</main>
-      <SiteFooter />
-    </div>
+    <CartProvider initialCart={cart}>
+      <a
+        href="#contenu"
+        className="eyebrow sr-only z-50 bg-foreground px-4 py-3 text-background focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Aller au contenu
+      </a>
+      <div className="flex min-h-screen flex-col">
+        {settings.maintenanceMode && (
+          <div className="eyebrow bg-accent px-4 py-2 text-center text-accent-foreground">
+            Mode maintenance actif — seuls les membres de l&apos;équipe voient la boutique
+          </div>
+        )}
+        <SiteHeader />
+        <main id="contenu" className="flex-1">
+          {children}
+        </main>
+        <SiteFooter />
+      </div>
+      <MiniCart />
+    </CartProvider>
   );
 }

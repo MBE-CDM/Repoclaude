@@ -34,7 +34,7 @@ const COLUMNS = [
 /** Pied de page : colonnes de liens, réassurance, paiement sécurisé. */
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-foreground/10 bg-secondary/60">
+    <footer className="border-t border-foreground/10 bg-secondary/60">
       <div className="container grid gap-12 py-16 md:grid-cols-[1.5fr_repeat(3,1fr)]">
         <div className="space-y-4">
           <p className="font-display text-2xl uppercase tracking-[0.28em]">{SITE_NAME}</p>
@@ -48,7 +48,7 @@ export function SiteFooter() {
             <ul className="space-y-2.5 text-sm text-muted-foreground">
               {col.links.map(([label, href]) => (
                 <li key={href}>
-                  <Link href={href} className="link-underline hover:text-foreground">
+                  <Link href={href} prefetch={false} className="link-underline hover:text-foreground">
                     {label}
                   </Link>
                 </li>

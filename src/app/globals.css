@@ -63,6 +63,10 @@
   /* Titre éditorial (serif fine) */
   .display {
     @apply font-display font-light leading-[0.95] tracking-[-0.01em];
+    font-variant-numeric: lining-nums; /* chiffres alignés (le « 1 » elzévirien ressemble à un « ı ») */
+  }
+  .font-display {
+    font-variant-numeric: lining-nums tabular-nums;
   }
   /* Case à cocher carrée, coche couleur coton */
   .checkbox {

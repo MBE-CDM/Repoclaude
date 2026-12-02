@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>
+    <filter id="b"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="#E8E0D2"/>
+  <rect width="800" height="1000" fill="url(#g)"/>
+  <ellipse cx="400" cy="860" rx="230" ry="26" fill="#000" opacity=".10" filter="url(#b)"/>
+  <path d="M250 250 L332 214 Q400 262 468 214 L550 250 L652 352 L590 412 L542 372 L542 780 L258 780 L258 372 L210 412 L148 352 Z" fill="#7A1F2B" />
+  <path d="M250 250 L332 214 Q400 262 468 214 L550 250 L652 352 L590 412 L542 372 L542 780 L258 780 L258 372 L210 412 L148 352 Z" fill="url(#s)"/>
+</svg>

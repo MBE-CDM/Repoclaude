@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =============================================================================
+   Direction artistique « Lin & Encre »
+   Minimalisme éditorial : fond lin, noir chaud, beiges en dégradé tonal.
+   Zéro arrondi, zéro ombre, filets fins, capitales espacées.
+   Valeurs HSL (convention shadcn/ui).
+   ============================================================================= */
+@layer base {
+  :root {
+    --background: 37 38% 93%; /* Lin        #F3EEE6 — fond général */
+    --foreground: 30 11% 7%; /* Encre      #141210 — texte, boutons */
+    --card: 40 45% 97%; /* Coton      #FBF9F5 — surfaces claires */
+    --card-foreground: 30 11% 7%;
+    --popover: 40 45% 97%;
+    --popover-foreground: 30 11% 7%;
+    --primary: 30 11% 7%; /* Encre */
+    --primary-foreground: 40 45% 97%;
+    --secondary: 38 31% 87%; /* Sable      #E8E0D2 — fonds de vignettes */
+    --secondary-foreground: 30 11% 7%;
+    --muted: 38 31% 87%;
+    --muted-foreground: 32 12% 40%; /* Taupe      #726658 — texte secondaire */
+    --accent: 10 55% 36%; /* Brique     #8E3B2A — promos uniquement */
+    --accent-foreground: 40 45% 97%;
+    --stone: 36 24% 64%; /* Pierre     #B5A58C — beige profond */
+    --destructive: 0 62% 40%;
+    --destructive-foreground: 40 45% 97%;
+    --success: 140 25% 30%;
+    --success-foreground: 40 45% 97%;
+    --border: 37 25% 80%; /* Filet      #D9CFBF */
+    --input: 30 11% 7%;
+    --ring: 30 11% 7%;
+    --radius: 0rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background font-sans font-light text-foreground antialiased;
+    font-feature-settings: "kern", "liga";
+  }
+  ::selection {
+    @apply bg-foreground text-background;
+  }
+  :focus-visible {
+    @apply outline outline-1 outline-offset-2 outline-foreground;
+  }
+}
+
+@layer components {
+  /* Sur-titre : petites capitales très espacées (navigation, labels, boutons) */
+  .eyebrow {
+    @apply text-[0.6875rem] font-normal uppercase tracking-[0.18em];
+  }
+  /* Titre éditorial (serif fine) */
+  .display {
+    @apply font-display font-light leading-[0.95] tracking-[-0.01em];
+  }
+  /* Case à cocher carrée, coche couleur coton */
+  .checkbox {
+    @apply size-4 shrink-0 cursor-pointer appearance-none border border-foreground/50 bg-transparent bg-center bg-no-repeat checked:border-foreground checked:bg-foreground;
+  }
+  .checkbox:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23FBF9F5' stroke-width='1.6'/%3E%3C/svg%3E");
+  }
+  /* Lien souligné qui se trace au survol */
+  .link-underline {
+    @apply bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-300 hover:bg-[length:100%_1px];
+  }
+}

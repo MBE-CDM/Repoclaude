@@ -26,7 +26,7 @@ async function chargerListe(selection) {
   etat.flux = await api('GET', '/flux');
   $('#liste-flux').innerHTML = etat.flux.map(f => `
     <div class="carte ${f.code === etat.code ? 'active' : ''}" data-code="${esc(f.code)}">
-      <div class="ligne"><span class="code">${esc(f.code)}</span>${puce(f.statut || '—')}</div>
+      <div class="ligne"><span class="code">${esc(f.code)}</span>${puce(f.statut || '—')}${f.origine === 'IMPORTE_REMPLACE_LIVRE' ? puce('importé · remplace la version livrée', 'att') : f.origine === 'IMPORTE' ? puce('importé', 'cx') : ''}</div>
       <div class="lib">${esc(f.libelle || '')}</div>
       <div class="ligne"><span class="puce cx">${esc(lib(f.pattern?.entree))} → ${esc(lib(f.pattern?.sortie))}</span></div>
       <div class="lib" style="margin-top:4px">${esc(f.pattern?.cardinalite || '')}</div>
@@ -37,7 +37,7 @@ async function chargerListe(selection) {
 
 async function ouvrir(code) {
   const d = await api('GET', '/flux/' + encodeURIComponent(code));
-  etat.code = code; etat.def = d.definition; etat.yaml = d.yaml; etat.brouillon = null; etat.resultat = null;
+  etat.code = code; etat.def = d.definition; etat.yaml = d.yaml; etat.brouillon = null; etat.resultat = null; etat.origine = d.origine;
   document.querySelectorAll('.carte').forEach(c => c.classList.toggle('active', c.dataset.code === code));
   afficher();
 }
@@ -49,6 +49,7 @@ function afficher() {
   $('#principal').innerHTML = `
     <div class="ligne"><h1>${esc(d.code)} – ${esc(d.libelle || '')}</h1>${puce(d.statut || '—')}${etat.brouillon ? puce('non enregistré', 'att') : ''}</div>
     <div class="doux">${esc(d.version || '')} · fiche ${esc(d.fiche || '—')}</div>
+    ${!etat.brouillon && etat.origine === 'IMPORTE_REMPLACE_LIVRE' ? `<div class="alerte">Ce flux vient d'une fiche importée et <b>remplace la définition livrée</b> du middleware. <button class="btn" id="revenir-livre">Revenir à la version livrée</button></div>` : ''}
     <div class="chaine" style="margin-top:12px">
       <div class="maillon"><div class="t">CI-A · ${esc(lib(p.entree))} <span class="puce">${esc(MODE[p.entree] || '')}</span></div><div class="d">${esc(d.entree?.endpoint || '')}</div></div>
       <div class="fleche">→</div>
@@ -61,6 +62,10 @@ function afficher() {
     </div>
     <div id="contenu"></div>`;
   document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => { etat.onglet = b.dataset.o; afficher(); });
+  $('#revenir-livre') && ($('#revenir-livre').onclick = async () => {
+    if (!confirm('Supprimer la version importée de ' + d.code + ' et revenir à la définition livrée ?')) return;
+    try { await api('DELETE', '/flux/' + encodeURIComponent(d.code) + '/import'); await chargerListe(d.code); } catch (e) { alert(e.message); }
+  });
   arreterRafraichissement();
   ({ tester: ongletTester, connecteur: ongletConnecteur, fiche: ongletFiche, yaml: ongletYaml })[etat.onglet]();
 }
@@ -299,6 +304,9 @@ function ongletYaml() {
 async function enregistrer() {
   try {
     const yaml = $('#yaml') ? $('#yaml').value : etat.yaml;
+    const code = (yaml.match(/^code:\s*(\S+)/m) || [])[1];
+    const existant = etat.flux.find(f => f.code === code);
+    if (existant && etat.brouillon && !confirm(`Un flux ${code} existe déjà (${existant.statut}${existant.origine === 'LIVRE' ? ', version livrée' : ''}).\nL'enregistrer le remplacera.\n\nContinuer ?`)) return;
     const r = await api('POST', '/flux', yaml, 'text/plain');
     await chargerListe(r.code);
   } catch (e) { const m = $('#msg-yaml'); if (m) { m.className = 'ko-txt'; m.textContent = e.message; } else alert(e.message); }

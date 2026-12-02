@@ -51,12 +51,12 @@ public class ConsoleController {
         return m;
     }
 
-    public record Resume(String code, String libelle, String version, String statut, DefinitionFlux.Pattern pattern, int exemples, String fiche) {}
+    public record Resume(String code, String libelle, String version, String statut, DefinitionFlux.Pattern pattern, int exemples, String fiche, String origine) {}
 
     @GetMapping("/flux")
     public List<Resume> flux() {
         return registre.tous().stream().map(d -> new Resume(d.code(), d.libelle(), d.version(), d.statut(), d.pattern(),
-                d.exemples() == null ? 0 : d.exemples().size(), d.fiche())).toList();
+                d.exemples() == null ? 0 : d.exemples().size(), d.fiche(), registre.origine(d.code()))).toList();
     }
 
     @GetMapping("/flux/{code}")
@@ -65,6 +65,7 @@ public class ConsoleController {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("definition", d);
         m.put("yaml", RegistreFlux.ecrire(d));
+        m.put("origine", registre.origine(code));
         return m;
     }
 
@@ -100,7 +101,17 @@ public class ConsoleController {
     public Resume enregistrer(@RequestBody String yaml) {
         DefinitionFlux d = RegistreFlux.lire(yaml);
         registre.enregistrer(d);
-        return new Resume(d.code(), d.libelle(), d.version(), d.statut(), d.pattern(), d.exemples() == null ? 0 : d.exemples().size(), d.fiche());
+        return new Resume(d.code(), d.libelle(), d.version(), d.statut(), d.pattern(), d.exemples() == null ? 0 : d.exemples().size(), d.fiche(), registre.origine(d.code()));
+    }
+
+    /** Supprime la version importée d'un flux ; la version livrée (s'il y en a une) redevient active. */
+    @org.springframework.web.bind.annotation.DeleteMapping("/flux/{code}/import")
+    public Map<String, Object> supprimerImport(@PathVariable String code) {
+        boolean supprime = registre.supprimerImport(code);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("supprime", supprime);
+        m.put("origine", registre.get(code).isPresent() ? registre.origine(code) : null);
+        return m;
     }
 
     @GetMapping("/fonctions")

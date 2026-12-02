@@ -129,7 +129,7 @@ public final class ImportFiche {
 
     /* ---------------- Tables de correspondance (§ 7) ---------------- */
 
-    private record TranscoAExtraire(String table, String cible, List<String> sources, String transfo) {}
+    private record TranscoAExtraire(String table, String cible, List<String> sources, String transfo, String texteSource, String texteCible) {}
     private final List<TranscoAExtraire> aExtraire = new ArrayList<>();
     private final Map<String, DefinitionFlux.Referentiel> referentiels = new LinkedHashMap<>();
 
@@ -163,6 +163,21 @@ public final class ImportFiche {
                     }
                 }
                 if (v < 0 || cles.isEmpty()) continue;
+                trouve = remplir(x, table, t, v, cles);
+                if (trouve) break;
+            }
+            if (!trouve) {
+                var parSection = parSection(x);
+                if (parSection != null) trouve = remplir(x, table, parSection.tableau(), parSection.valeur(), List.of(parSection.cle()));
+            }
+            if (!trouve) avertissements.add("Table de correspondance « " + x.table() + " » à renseigner (" + x.transfo() + ").");
+            else avertissements.add("Table « " + x.table() + " » extraite automatiquement (" + table.size() + " entrées) : à vérifier.");
+        }
+    }
+
+
+    /** Remplit la table exécutable et le référentiel à partir des colonnes clé et valeur d'un tableau de la fiche. */
+    private boolean remplir(TranscoAExtraire x, Map<String, String> table, Tableau t, int v, List<Integer> cles) {
                 Map<String, String> choix = new LinkedHashMap<>();
                 Map<String, List<String>> multiples = new LinkedHashMap<>();
                 for (List<String> r : t.lignes().subList(1, t.lignes().size())) {
@@ -184,12 +199,79 @@ public final class ImportFiche {
                     if (valeur.equalsIgnoreCase("à") || valeur.equalsIgnoreCase("selon")) { valeur = cel(r, v); avertissements.add("Table « " + x.table() + " » : valeur à compléter pour « " + cle + " » (" + valeur + ")."); }
                     table.putIfAbsent(cle, valeur);
                 }
-                trouve = !table.isEmpty();
-                if (trouve) break;
+        return !table.isEmpty();
+    }
+
+    private record Colonnes(Tableau tableau, int cle, int valeur, int score) {}
+
+    /**
+     * Repérage sans exemple : parmi les tableaux de la section « Règles de correspondance » (§ 7), la colonne clé est celle
+     * dont le titre ressemble le plus au champ source (ex. « Type contrat » pour contractType – type de contrat XLoan), la
+     * colonne valeur celle dont le titre ressemble au champ cible (« Code produit » pour typ_prd – type de produit) et
+     * dont les valeurs sont des codes (de préférence ceux cités dans la règle : CA, CM, CP, LA).
+     */
+    private Colonnes parSection(TranscoAExtraire x) {
+        java.util.Set<String> ms = mots(x.texteSource()), mc = mots(x.texteCible());
+        ms.removeAll(MOTS_VIDES); mc.removeAll(MOTS_VIDES);
+        java.util.Set<String> codesCites = new java.util.HashSet<>();
+        Matcher mm = Pattern.compile("\\b[A-Z][A-Z0-9_]{1,9}\\b").matcher(x.texteCible() == null ? "" : x.texteCible());
+        while (mm.find()) codesCites.add(mm.group());
+        codesCites.removeAll(List.of("VARCHAR", "DECIMAL", "DATE", "STRING", "INTEGER", "NUMBER", "ASIS", "O", "F"));
+        Colonnes meilleure = null;
+        for (Tableau t : tableauxCorrespondance()) {
+            List<String> h = t.entete();
+            List<List<String>> corps = t.lignes().subList(1, t.lignes().size());
+            if (h.size() < 2 || corps.isEmpty()) continue;
+            int v = -1, c = -1, sv = Integer.MIN_VALUE, sc = Integer.MIN_VALUE;
+            for (int i = 0; i < h.size(); i++) {
+                java.util.Set<String> mh = mots(h.get(i));
+                int s1 = intersection(mh, ms), s2 = intersection(mh, mc);
+                final int col = i;
+                boolean courts = corps.stream().allMatch(r -> !cel(r, col).isEmpty() && cel(r, col).split("\\s+")[0].matches("[\\p{L}0-9_]{1,12}"));
+                boolean sansEspace = corps.stream().allMatch(r -> !cel(r, col).contains(" ") || cel(r, col).matches("(?i)\\S+\\s+(et|ou)\\s+\\S+"));
+                boolean cites = !codesCites.isEmpty() && corps.stream().allMatch(r -> codesCites.contains(cel(r, col).split("\\s+")[0]));
+                int scoreV = s2 - s1 + (cites ? 3 : 0) + (courts && sansEspace ? 1 : 0);
+                int scoreC = s1 - s2 + (courts && sansEspace ? 1 : 0);
+                if ((s2 > 0 || cites) && scoreV > sv) { sv = scoreV; v = i; }
+                if (s1 > 0 && scoreC > sc) { sc = scoreC; c = i; }
             }
-            if (!trouve) avertissements.add("Table de correspondance « " + x.table() + " » à renseigner (" + x.transfo() + ").");
-            else avertissements.add("Table « " + x.table() + " » extraite automatiquement (" + table.size() + " entrées) : à vérifier.");
+            if (v < 0 || c < 0 || v == c) continue;
+            Colonnes col = new Colonnes(t, c, v, sv + sc);
+            if (meilleure == null || col.score() > meilleure.score()) meilleure = col;
         }
+        return meilleure;
+    }
+
+    private static final java.util.Set<String> MOTS_VIDES = java.util.Set.of("de", "du", "la", "le", "les", "des", "et", "d", "l", "a", "au", "en", "par", "pour", "o", "f",
+            "string", "integer", "number", "varchar", "decimal", "date", "direct", "transcodification", "obligatoire", "facultatif", "code", "valeur", "libelle", "court", "long");
+
+    /** Mots normalisés (sans accents, camelCase et snake_case découpés). */
+    private static java.util.Set<String> mots(String texte) {
+        if (texte == null) return new java.util.HashSet<>();
+        String t = java.text.Normalizer.normalize(texte.replaceAll("([a-z])([A-Z])", "$1 $2"), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        java.util.Set<String> m = new java.util.HashSet<>();
+        for (String w : t.split("[^a-z0-9]+")) if (!w.isEmpty()) { m.add(w); if (w.equals("contract")) m.add("contrat"); if (w.equals("product") || w.equals("prd")) m.add("produit"); }
+        return m;
+    }
+
+    private static int intersection(java.util.Set<String> a, java.util.Set<String> b) { int n = 0; for (String s : a) if (b.contains(s)) n++; return n; }
+
+    /** Tableaux de la section « Règles de correspondance » (de l'en-tête de section § 7 au suivant) ; à défaut, tous les tableaux hors mapping. */
+    private List<Tableau> tableauxCorrespondance() {
+        List<DocumentFiche.Bloc> blocs = doc.blocs();
+        int debut = -1, fin = blocs.size();
+        for (int i = 0; i < blocs.size(); i++) {
+            if (!(blocs.get(i) instanceof Tableau t) || t.lignes().size() != 1) continue;
+            List<String> r = t.lignes().get(0);
+            boolean entete = !r.isEmpty() && cel(r, 0).matches("\\d{1,2}");
+            if (!entete) continue;
+            if (debut < 0 && String.join(" ", r).toLowerCase(Locale.ROOT).contains("correspondance")) debut = i;
+            else if (debut >= 0) { fin = i; break; }
+        }
+        List<Tableau> l = new ArrayList<>();
+        for (int i = Math.max(debut, 0); i < fin; i++)
+            if (blocs.get(i) instanceof Tableau t && t.lignes().size() > 1 && !cel(t.entete(), 0).toLowerCase(Locale.ROOT).startsWith("champ")) l.add(t);
+        return l;
     }
 
     /** Recopie la table de la fiche, avec le texte qui la précède (description) et le « Point ouvert » qui la suit. */
@@ -345,7 +427,7 @@ public final class ImportFiche {
                 List<String> sources = new ArrayList<>();
                 for (String p : sourceBrute.split("\\+")) { String n = nomChamp(p.trim()); if (n != null) sources.add(n); }
                 if (sources.size() > 1) { modele = "{" + String.join("}|{", sources) + "}"; source = null; }
-                aExtraire.add(new TranscoAExtraire(table, cible, sources, transfo));
+                aExtraire.add(new TranscoAExtraire(table, cible, sources, transfo, String.join(" ", l.subList(0, Math.min(t.cible(), l.size()))), String.join(" ", l.subList(Math.min(t.cible(), l.size()), l.size()))));
             }
             // Cible DECIMAL(n,2) : 2 décimales, même quand seule une valeur par défaut est indiquée
             if (typeCible.matches("(?i).*decimal\\s*\\(\\s*\\d+\\s*,\\s*2\\s*\\).*") && !tr.contains("decimal(2)")) tr.add("decimal(2)");

@@ -64,4 +64,17 @@ class ImportFicheTest {
         assertThat(d.transcos().get("typprd")).containsExactlyInAnyOrderEntriesOf(livree.transcos().get("typeContrat"));
         assertThat(ReferentielsTestAcces.attendu(ref)).containsExactlyInAnyOrderEntriesOf(d.transcos().get("typprd"));
     }
+
+    /** Fiche où le code produit est « CP » et dont l'exemple ne permet pas de repérer la table : repérage par la section § 7. */
+    @Test void paragraphe7TrouveSansExempleParLaSectionCorrespondance() throws Exception {
+        var r = importer("FPAY-01-p7-CP-sans-exemple");
+        var t = r.definition().transcos().get("typprd");
+        assertThat(t).containsExactlyInAnyOrderEntriesOf(Map.of("301", "CA", "302", "CM", "303", "CP", "304", "CP", "305", "CP", "306", "CP", "401", "LA", "402", "LA"));
+        var ref = r.definition().referentiels().get("typprd");
+        assertThat(ref.colonneCle()).isEqualTo("Type contrat");
+        assertThat(ref.colonneValeur()).isEqualTo("Code produit");
+        assertThat(ref.lignes()).hasSize(8);
+        assertThat(ref.choix()).isNull();
+        assertThat(r.avertissements()).noneMatch(a -> a.contains("à renseigner"));
+    }
 }

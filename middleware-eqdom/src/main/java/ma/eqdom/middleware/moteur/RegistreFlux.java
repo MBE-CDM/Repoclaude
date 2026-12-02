@@ -38,15 +38,38 @@ public class RegistreFlux {
         recharger();
     }
 
+    /** Codes livrés avec le middleware (classpath) et codes chargés depuis le répertoire des flux importés. */
+    private final java.util.Set<String> livres = new java.util.HashSet<>(), importes = new java.util.HashSet<>();
+
+    /** LIVRE, IMPORTE (nouveau flux) ou IMPORTE_REMPLACE_LIVRE (un import remplace la définition livrée du même code). */
+    public synchronized String origine(String code) {
+        if (!importes.contains(code)) return "LIVRE";
+        return livres.contains(code) ? "IMPORTE_REMPLACE_LIVRE" : "IMPORTE";
+    }
+
+    /** Supprime la version importée d'un flux : la définition livrée (s'il y en a une) redevient active. */
+    public synchronized boolean supprimerImport(String code) {
+        if (repertoire == null || !code.matches("[A-Za-z0-9_-]{2,40}")) return false;
+        try {
+            boolean ok = Files.deleteIfExists(repertoire.resolve(code + ".yml"));
+            recharger();
+            return ok;
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+
     public synchronized void recharger() {
-        flux.clear();
+        flux.clear(); livres.clear(); importes.clear();
         try {
             for (Resource r : new PathMatchingResourcePatternResolver().getResources("classpath*:flux/*.yml")) {
-                try (InputStream in = r.getInputStream()) { ajouter(YAML.readValue(in, DefinitionFlux.class)); }
+                try (InputStream in = r.getInputStream()) { DefinitionFlux d = YAML.readValue(in, DefinitionFlux.class); ajouter(d); if (d != null && d.code() != null) livres.add(d.code()); }
             }
             if (repertoire != null && Files.isDirectory(repertoire)) {
                 try (Stream<Path> s = Files.list(repertoire)) {
-                    for (Path p : s.filter(f -> f.toString().endsWith(".yml")).sorted().toList()) ajouter(YAML.readValue(p.toFile(), DefinitionFlux.class));
+                    for (Path p : s.filter(f -> f.toString().endsWith(".yml")).sorted().toList()) {
+                        DefinitionFlux d = YAML.readValue(p.toFile(), DefinitionFlux.class);
+                        ajouter(d);
+                        if (d != null && d.code() != null) importes.add(d.code());
+                    }
                 }
             }
         } catch (IOException e) {
@@ -69,6 +92,7 @@ public class RegistreFlux {
             Path f = repertoire.resolve(d.code() + ".yml");
             YAML.writeValue(f.toFile(), d);
             flux.put(d.code(), d);
+            importes.add(d.code());
             return f;
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }

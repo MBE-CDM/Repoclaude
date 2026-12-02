@@ -1,4 +1,4 @@
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Maison Quotidien";
+const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
 
 /** Page affichée aux visiteurs quand le mode maintenance est actif. */
 export function MaintenancePage({ message }: { message: string }) {

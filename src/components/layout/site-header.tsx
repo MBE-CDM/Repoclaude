@@ -6,7 +6,7 @@ import { getCategoriesForGender } from "@/features/catalog/queries";
 import { CartButton } from "@/features/cart/mini-cart";
 import { getCurrentUser } from "@/lib/auth/guards";
 
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Maison Quotidien";
+const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
 
 /**
  * En-tête éditorial : navigation texte en capitales espacées, logotype centré,

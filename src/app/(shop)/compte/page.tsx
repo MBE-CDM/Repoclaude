@@ -1,25 +1,54 @@
-import type { Metadata } from "next";
+import Link from "next/link";
 
-import { LogoutButton } from "@/features/auth/components/logout-button";
+import { Button } from "@/components/ui/button";
+import { OrderStatusBadge } from "@/features/orders/status-badge";
 import { requireUser } from "@/lib/auth/guards";
+import { formatDate } from "@/lib/dates";
+import { formatPrice } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
 
-export const metadata: Metadata = { title: "Mon compte", robots: { index: false } };
+export const dynamic = "force-dynamic";
 
-/** Espace client — version provisoire (complété à l'étape 6). */
-export default async function AccountPage() {
+/** Historique des commandes du client (les tentatives non payées sont masquées). */
+export default async function AccountOrdersPage() {
   const user = await requireUser("/compte");
-  return (
-    <div className="container max-w-3xl space-y-6 py-10">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Bonjour {user.firstName}</h1>
-          <p className="text-sm text-muted-foreground">{user.email}</p>
-        </div>
-        <LogoutButton />
+  const orders = await prisma.order.findMany({
+    where: { userId: user.id, status: { not: "EN_ATTENTE" } },
+    orderBy: { createdAt: "desc" },
+    include: { items: true },
+  });
+
+  if (!orders.length) {
+    return (
+      <div className="space-y-6 py-12 text-center">
+        <p className="display text-3xl">Aucune commande pour le moment</p>
+        <Button asChild variant="outline">
+          <Link href="/nouveautes">Découvrir les nouveautés</Link>
+        </Button>
       </div>
-      <p className="text-muted-foreground">
-        Profil, adresses et suivi des commandes arrivent à l&apos;étape 6.
-      </p>
-    </div>
+    );
+  }
+  return (
+    <ul className="divide-y divide-foreground/10">
+      {orders.map((o) => (
+        <li key={o.id}>
+          <Link
+            href={`/compte/commandes/${o.number}`}
+            className="flex flex-wrap items-center justify-between gap-4 py-5 hover:bg-card/60"
+          >
+            <div className="space-y-1">
+              <p className="font-mono text-sm">{o.number}</p>
+              <p className="text-xs text-muted-foreground">
+                {formatDate(o.createdAt)} · {o.items.reduce((s, i) => s + i.quantity, 0)} article(s)
+              </p>
+            </div>
+            <div className="flex items-center gap-4">
+              <OrderStatusBadge status={o.status} />
+              <span className="tabular-nums">{formatPrice(o.total)}</span>
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

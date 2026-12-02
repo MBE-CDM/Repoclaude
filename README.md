@@ -1,9 +1,9 @@
-# Maison Quotidien — Boutique de vêtements (MVP)
+# Assil — Boutique de vêtements (MVP)
 
 Boutique en ligne de vêtements du quotidien (homme / femme) pour le Maroc et l'international.
 Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · PostgreSQL · Prisma · Auth.js · CMI.
 
-> Avancement : **Étapes 1 à 5 terminées** (initialisation, authentification, back-office, vitrine, commande et paiement CMI). Direction artistique « Lin & Encre » (voir `/design`). Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
+> MVP complet : **étapes 1 à 7 terminées** (back-office, vitrine, paiement CMI, espace client, SEO, pages légales). Direction artistique « Lin & Encre » (voir `/design`). Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
 
 ## Démarrage rapide
 
@@ -84,6 +84,19 @@ Variables : `CMI_CLIENT_ID`, `CMI_STORE_KEY`, `CMI_TEST_MODE` (sandbox), `SITE_U
 En développement, `CMI_SIMULATOR="true"` remplace la page CMI par un simulateur local (succès / refus).
 Code isolé dans `src/features/payment/` (interface `PaymentGateway`) pour ajouter une autre passerelle.
 
+## Espace client (`/compte`)
+
+Historique et suivi des commandes (Payée → Expédiée → Livrée), adresses enregistrées (adresse par défaut proposée au
+checkout), profil et changement de mot de passe. Chaque page ne lit que les données du compte connecté.
+
+## SEO et pages légales
+
+- Métadonnées par page, Open Graph, données structurées `Product`, URLs en slug (`/produit/robe-chemise-en-lin`).
+- `/sitemap.xml` (pages, catégories, produits visibles) et `/robots.txt` (back-office, panier, compte exclus).
+- Pages : `/cgv`, `/mentions-legales`, `/politique-de-retour`, `/confidentialite` (loi 09-08), `/aide/livraison`,
+  `/guide-des-tailles`, `/contact`. **À compléter** : informations de la société dans `src/features/legal/legal-page.tsx`
+  (raison sociale, ICE, RC, IF, adresse, n° CNDP), puis validation par un juriste.
+
 ## Back-office (`/admin`)
 
 | Section      | Contenu                                                                                           |
@@ -110,6 +123,7 @@ node tests/e2e/admin.cjs chemin/vers/une-photo.jpg
 node tests/e2e/shop.cjs
 node tests/e2e/checkout.cjs server.log   # serveur lancé avec SITE_URL=http://localhost:3100 CMI_SIMULATOR=true
 npx tsx tests/unit/cmi-hash.check.ts
+node tests/e2e/account.cjs
 npx prisma db seed   # les tests modifient les données : on recharge ensuite
 ```
 
@@ -131,3 +145,30 @@ npx prisma db seed   # les tests modifient les données : on recharge ensuite
 | `npm run db:seed`    | Recharge les données de démonstration  |
 | `npm run db:reset`   | Réinitialise la base (migrations+seed) |
 | `npm run db:studio`  | Interface Prisma Studio                |
+
+## Déploiement (Vercel + PostgreSQL managée)
+
+1. **Base de données** : créer un projet sur [Neon](https://neon.tech) (ou Supabase), copier l'URL de connexion
+   (`postgresql://…?sslmode=require`).
+2. **Vercel** : *Add New → Project* → importer le dépôt GitHub. Framework détecté : Next.js.
+3. **Variables d'environnement** (Settings → Environment Variables) :
+
+   | Variable | Valeur |
+   | --- | --- |
+   | `DATABASE_URL` | URL Neon |
+   | `AUTH_SECRET` | `openssl rand -base64 32` |
+   | `NEXT_PUBLIC_SITE_URL`, `SITE_URL` | `https://votre-domaine.ma` |
+   | `NEXT_PUBLIC_SITE_NAME` | `Assil` |
+   | `CMI_CLIENT_ID`, `CMI_STORE_KEY` | fournis par la banque |
+   | `CMI_TEST_MODE` | `true` (sandbox) puis `false` en production |
+   | `CMI_SIMULATOR` | `false` |
+   | `STORAGE_DRIVER` + `S3_*` | `s3` + identifiants Cloudflare R2 / S3 (images) |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL` | service d'emails (Brevo…) |
+
+4. **Commande de build** (Settings → Build) : `npx prisma migrate deploy && next build`.
+5. **Premier déploiement**, puis données initiales (depuis votre ordinateur, `DATABASE_URL` pointant sur Neon) :
+   `npx prisma db seed` — **changer ensuite le mot de passe admin** (ou ne créer que le compte admin).
+6. **Domaine** : Settings → Domains. Puis déclarer chez CMI l'URL de callback
+   `https://votre-domaine.ma/api/paiement/cmi/callback`.
+7. **Avant l'ouverture** : paiement test réel en sandbox CMI → commande `PAYEE` dans le back-office ; compléter les
+   mentions légales ; passer `CMI_TEST_MODE=false` avec les identifiants de production.

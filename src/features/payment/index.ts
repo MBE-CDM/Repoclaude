@@ -12,7 +12,10 @@ export const isTestMode = () => process.env.CMI_TEST_MODE !== "false";
 export const isSimulator = () => process.env.CMI_SIMULATOR === "true" && isTestMode();
 
 export function siteUrl(): string {
-  return (process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return (process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(
+    /\/$/,
+    "",
+  );
 }
 
 export function getGateway(): PaymentGateway {

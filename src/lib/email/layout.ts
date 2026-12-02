@@ -1,6 +1,6 @@
 /** Gabarit HTML commun des emails (styles en ligne pour la compatibilité). */
 export function emailLayout(title: string, bodyHtml: string): string {
-  const site = process.env.NEXT_PUBLIC_SITE_NAME ?? "Maison Quotidien";
+  const site = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
   return `<!doctype html><html lang="fr"><body style="margin:0;background:#f4f4f2;font-family:Helvetica,Arial,sans-serif;color:#111">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:8px">

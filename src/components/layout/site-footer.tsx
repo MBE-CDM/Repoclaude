@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Maison Quotidien";
+const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
 
 const COLUMNS = [
   {

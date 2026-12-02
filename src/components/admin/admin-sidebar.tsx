@@ -9,7 +9,7 @@ import { ADMIN_NAV } from "@/components/admin/admin-nav";
 import { can, type AppRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Maison Quotidien";
+const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
 
 /** Barre latérale du back-office (fixe sur ordinateur, tiroir sur mobile). */
 export function AdminSidebar({ role, footer }: { role: AppRole; footer: React.ReactNode }) {

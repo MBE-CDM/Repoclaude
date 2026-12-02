@@ -3,7 +3,7 @@
 Boutique en ligne de vêtements du quotidien (homme / femme) pour le Maroc et l'international.
 Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · PostgreSQL · Prisma · Auth.js · CMI.
 
-> Avancement : **Étapes 1 à 4 terminées** (initialisation, authentification, back-office, vitrine). Direction artistique « Lin & Encre » (voir `/design`). Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
+> Avancement : **Étapes 1 à 5 terminées** (initialisation, authentification, back-office, vitrine, commande et paiement CMI). Direction artistique « Lin & Encre » (voir `/design`). Le README complet (déploiement Vercel, etc.) arrive à l'étape 7.
 
 ## Démarrage rapide
 
@@ -64,6 +64,20 @@ Codes promo de test : `BIENVENUE10` (-10 %), `ETE50` (-50 MAD dès 400 MAD).
 Panier persistant : cookie httpOnly pour les visiteurs, rattaché au compte une fois connecté (fusion automatique).
 Les règles de prix sont centralisées dans `src/features/cart/pricing.ts` (`npx tsx tests/unit/pricing.check.ts`).
 
+## Commande et paiement CMI
+
+1. `/commande` : page unique (coordonnées, livraison, récapitulatif, « Payer X MAD »). Le serveur relit le panier,
+   revérifie le stock et recalcule les totaux, crée la commande `EN_ATTENTE`, puis redirige vers la page CMI.
+2. Le client paie sur la page hébergée CMI (3D Secure). **Aucune donnée de carte ne passe par notre serveur.**
+3. Callback serveur `POST /api/paiement/cmi/callback` : vérification de la signature (SHA-512 « ver3 ») et du montant,
+   passage `PAYEE`, décrément du stock, vidage du panier, usage du code promo, emails. **Idempotent** (rejouable).
+   Transaction en pré-autorisation : si un article est épuisé entre-temps, la commande est annulée et le client n'est pas débité.
+4. Retour navigateur → `/commande/confirmation` ou `/commande/echec` (bouton « Réessayer »), liens signés.
+
+Variables : `CMI_CLIENT_ID`, `CMI_STORE_KEY`, `CMI_TEST_MODE` (sandbox), `SITE_URL` (URL publique pour les retours CMI).
+En développement, `CMI_SIMULATOR="true"` remplace la page CMI par un simulateur local (succès / refus).
+Code isolé dans `src/features/payment/` (interface `PaymentGateway`) pour ajouter une autre passerelle.
+
 ## Back-office (`/admin`)
 
 | Section      | Contenu                                                                                           |
@@ -88,6 +102,8 @@ npm run build && npx next start -p 3100 > server.log 2>&1 &
 node tests/e2e/auth.cjs server.log
 node tests/e2e/admin.cjs chemin/vers/une-photo.jpg
 node tests/e2e/shop.cjs
+node tests/e2e/checkout.cjs server.log   # serveur lancé avec SITE_URL=http://localhost:3100 CMI_SIMULATOR=true
+npx tsx tests/unit/cmi-hash.check.ts
 npx prisma db seed   # les tests modifient les données : on recharge ensuite
 ```
 

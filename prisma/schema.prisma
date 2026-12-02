@@ -291,6 +291,8 @@ model Order {
   stockDecrementedAt DateTime?
   // Marqueur d'idempotence : stock remis en place une seule fois (annulation/remboursement)
   restockedAt DateTime?
+  // Panier d'origine : vidé à la confirmation du paiement
+  cartId      String?
   paidAt      DateTime?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
@@ -328,6 +330,7 @@ model Payment {
   id            String        @id @default(cuid())
   orderId       String
   gateway       String // "CMI" (extensible : "STRIPE", ...)
+  reference     String?       @unique // identifiant envoyé à la passerelle (oid CMI = numéro-tentative)
   transactionId String? // identifiant renvoyé par la passerelle
   status        PaymentStatus @default(EN_ATTENTE)
   amount        Int // centimes MAD

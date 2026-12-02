@@ -346,6 +346,7 @@ async function etatRabbit() {
   } catch { $('#etat-rabbit').innerHTML = ''; }
 }
 etatRabbit(); setInterval(etatRabbit, 15000);
+api('GET', '/version').then(v => { if (v.compileLe) $('#version').textContent = '· version du ' + new Date(v.compileLe).toLocaleString('fr-FR'); }).catch(() => {});
 chargerListe().then(() => { if (etat.flux.length) ouvrir(etat.flux[0].code); })
   .catch(e => { $('#principal').innerHTML = `<div class="alerte ko">Console indisponible : ${esc(e.message)}</div>`; });
 

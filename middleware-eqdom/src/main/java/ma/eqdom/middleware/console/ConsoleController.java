@@ -34,7 +34,22 @@ import java.util.Map;
 public class ConsoleController {
     private final RegistreFlux registre;
 
-    public ConsoleController(RegistreFlux registre) { this.registre = registre; }
+    private final org.springframework.beans.factory.ObjectProvider<org.springframework.boot.info.BuildProperties> build;
+
+    public ConsoleController(RegistreFlux registre, org.springframework.beans.factory.ObjectProvider<org.springframework.boot.info.BuildProperties> build) {
+        this.registre = registre; this.build = build;
+    }
+
+    /** Version de l'application (date de compilation) : affichée dans l'en-tête pour vérifier que la dernière version tourne. */
+    @GetMapping("/version")
+    public Map<String, Object> version() {
+        var b = build.getIfAvailable();
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("version", b == null ? "dev" : b.getVersion());
+        m.put("compileLe", b == null || b.getTime() == null ? null : b.getTime().toString());
+        m.put("fonctions", java.util.List.of("connecteurs", "fichiers", "rabbitmq", "referentiels-p7"));
+        return m;
+    }
 
     public record Resume(String code, String libelle, String version, String statut, DefinitionFlux.Pattern pattern, int exemples, String fiche) {}
 

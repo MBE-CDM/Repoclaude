@@ -2,6 +2,8 @@
 # Lancement : ./mvnw spring-boot:run -Dspring-boot.run.profiles=console  puis  http://localhost:8090/console/
 spring:
   main.web-application-type: servlet
+  # Le navigateur revalide toujours l'interface : une nouvelle version s'affiche sans vider le cache
+  web.resources.cache.cachecontrol: { no-cache: true, must-revalidate: true }
   rabbitmq:                                   # broker sur lequel XLoan publie (docker run … rabbitmq:3.13-management)
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}

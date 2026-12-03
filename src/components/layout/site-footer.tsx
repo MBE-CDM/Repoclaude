@@ -40,7 +40,7 @@ export function SiteFooter() {
     <footer className="border-t border-foreground/10 bg-secondary/60">
       <div className="container grid gap-12 py-16 md:grid-cols-[1.5fr_repeat(3,1fr)]">
         <div className="space-y-4">
-          <Logo />
+          <Logo size="size-28" />
           <p className="max-w-xs text-sm text-muted-foreground">
             Des vêtements du quotidien, pensés pour durer. Livraison au Maroc et à l&apos;international.
           </p>

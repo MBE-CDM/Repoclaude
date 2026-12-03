@@ -74,7 +74,7 @@ export async function CatalogView({
         )}
       </header>
 
-      <div className="sticky top-16 z-30 -mx-[clamp(1rem,3.5vw,3rem)] mb-8 flex items-center justify-between border-y border-foreground/10 bg-background/95 px-[clamp(1rem,3.5vw,3rem)] py-3 backdrop-blur md:top-20">
+      <div className="sticky top-16 z-30 -mx-[clamp(1rem,3.5vw,3rem)] mb-8 flex items-center justify-between border-y border-foreground/10 bg-background/95 px-[clamp(1rem,3.5vw,3rem)] py-3 backdrop-blur md:top-24">
         <p className="eyebrow text-muted-foreground" aria-live="polite">
           {total} article{total > 1 ? "s" : ""}
         </p>

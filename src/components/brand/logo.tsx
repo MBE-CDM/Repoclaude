@@ -1,77 +1,149 @@
+import { useId } from "react";
+
 import { cn } from "@/lib/utils";
 
 /**
- * Identité MBE StylishDress.
- * Emblème : un cintre dont le crochet devient une silhouette de robe
- * (épaules, taille marquée, jupe évasée), tracé au trait fin.
- * Texte : « MBE » en capitales à empattements, « STYLISHDRESS » en petites capitales espacées.
+ * Emblème MBE StylishDress — badge circulaire de luxe :
+ *  - fond vert émeraude profond (dégradé radial) ;
+ *  - « MBE » au centre en capitales à empattements, dorure (dégradé « gold foil ») ;
+ *  - « STYLISHDRESS » courbé en haut du cercle, « EST · 2026 » en bas ;
+ *  - filets fins concentriques et ornements dorés (losanges, traits).
+ * Vectoriel (SVG) : net à toutes les tailles. Les identifiants de dégradés sont
+ * uniques par instance (useId) pour pouvoir afficher plusieurs logos sur une page.
  */
-export function LogoMark({ className, strokeWidth = 1.4 }: { className?: string; strokeWidth?: number }) {
+export function LogoBadge({ className, title = "MBE StylishDress" }: { className?: string; title?: string }) {
+  const uid = useId().replace(/:/g, "");
+  const gold = `gold-${uid}`;
+  const goldLine = `goldline-${uid}`;
+  const emerald = `emerald-${uid}`;
+  const top = `top-${uid}`;
+  const bottom = `bottom-${uid}`;
+  const serif = "var(--font-display), 'Cormorant Garamond', Georgia, serif";
+  const sans = "var(--font-sans), 'Jost', Helvetica, sans-serif";
+
   return (
-    <svg
-      viewBox="0 0 48 64"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={cn("shrink-0", className)}
-      aria-hidden
-    >
-      {/* crochet du cintre */}
-      <path d="M24 13.5V10.2c0-1.4 1.2-2.2 2.4-2.2s2.3.9 2.3 2.2-1 2-2.1 2.4" />
-      {/* épaules du cintre */}
-      <path d="M24 13.5 8.5 22.5h31L24 13.5Z" />
-      {/* corsage */}
-      <path d="M17 22.5c1.4 4.6 2.6 8.2 3.6 11.6M31 22.5c-1.4 4.6-2.6 8.2-3.6 11.6" />
-      {/* taille */}
-      <path d="M20.2 34.6h7.6" />
-      {/* jupe évasée, ourlet légèrement ondulé */}
-      <path d="M20.6 34.6 11 57.5M27.4 34.6 37 57.5" />
-      <path d="M11 57.5c4.3 1.6 8.6 1.6 13 0 4.4-1.6 8.7-1.6 13 0" />
-      {/* pli central */}
-      <path d="M24 37v18.6" opacity=".45" />
+    <svg viewBox="0 0 200 200" role="img" aria-label={title} className={cn("shrink-0", className)}>
+      <defs>
+        {/* Dorure : alternance de tons clairs et profonds pour l'effet « foil » */}
+        <linearGradient id={gold} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#F6E7B0" />
+          <stop offset="0.28" stopColor="#D4AF5A" />
+          <stop offset="0.5" stopColor="#FBEFC4" />
+          <stop offset="0.72" stopColor="#B8892F" />
+          <stop offset="1" stopColor="#E9CF84" />
+        </linearGradient>
+        <linearGradient id={goldLine} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#B8892F" />
+          <stop offset="0.5" stopColor="#F6E7B0" />
+          <stop offset="1" stopColor="#B8892F" />
+        </linearGradient>
+        <radialGradient id={emerald} cx="0.42" cy="0.36" r="0.75">
+          <stop offset="0" stopColor="#13704F" />
+          <stop offset="0.6" stopColor="#0B4D37" />
+          <stop offset="1" stopColor="#06301F" />
+        </radialGradient>
+        {/* Chemins des textes courbés : arc supérieur (sens horaire) et inférieur */}
+        <path id={top} d="M 30 100 A 70 70 0 0 1 170 100" />
+        <path id={bottom} d="M 22 100 A 78 78 0 0 0 178 100" />
+      </defs>
+
+      {/* Fond et filets concentriques */}
+      <circle cx="100" cy="100" r="99" fill={`url(#${emerald})`} />
+      <circle cx="100" cy="100" r="95" fill="none" stroke={`url(#${gold})`} strokeWidth="1.6" />
+      <circle
+        cx="100"
+        cy="100"
+        r="91.5"
+        fill="none"
+        stroke={`url(#${gold})`}
+        strokeWidth="0.5"
+        opacity="0.8"
+      />
+      <circle cx="100" cy="100" r="62" fill="none" stroke={`url(#${gold})`} strokeWidth="0.9" />
+      <circle
+        cx="100"
+        cy="100"
+        r="58.5"
+        fill="none"
+        stroke={`url(#${gold})`}
+        strokeWidth="0.4"
+        opacity="0.7"
+      />
+
+      {/* Couronne de points entre les filets */}
+      {Array.from({ length: 72 }, (_, i) => {
+        const a = (i / 72) * Math.PI * 2;
+        return (
+          <circle
+            key={i}
+            cx={(100 + 93.2 * Math.cos(a)).toFixed(2)}
+            cy={(100 + 93.2 * Math.sin(a)).toFixed(2)}
+            r="0.45"
+            fill="#E9CF84"
+            opacity="0.7"
+          />
+        );
+      })}
+
+      {/* Textes courbés */}
+      <text fill={`url(#${gold})`} fontFamily={sans} fontSize="13.5" letterSpacing="4.2" fontWeight="500">
+        <textPath href={`#${top}`} startOffset="50%" textAnchor="middle">
+          STYLISHDRESS
+        </textPath>
+      </text>
+      <text fill={`url(#${gold})`} fontFamily={sans} fontSize="8.5" letterSpacing="3.4">
+        <textPath href={`#${bottom}`} startOffset="50%" textAnchor="middle">
+          EST · 2026
+        </textPath>
+      </text>
+
+      {/* Ornements latéraux : losanges à 9 h et 3 h */}
+      {[18.5, 181.5].map((x) => (
+        <path
+          key={x}
+          d={`M ${x} 95.5 L ${x + 4.5} 100 L ${x} 104.5 L ${x - 4.5} 100 Z`}
+          fill={`url(#${gold})`}
+        />
+      ))}
+
+      {/* Monogramme central encadré de filets */}
+      <path d="M 70 72 H 94 M 106 72 H 130" stroke={`url(#${goldLine})`} strokeWidth="0.8" />
+      <path d="M 100 68.5 L 103.5 72 L 100 75.5 L 96.5 72 Z" fill={`url(#${gold})`} />
+      <text
+        x="101.5"
+        y="113"
+        textAnchor="middle"
+        fill={`url(#${gold})`}
+        fontFamily={serif}
+        fontSize="40"
+        fontWeight="500"
+        letterSpacing="5"
+      >
+        MBE
+      </text>
+      <path d="M 70 128 H 94 M 106 128 H 130" stroke={`url(#${goldLine})`} strokeWidth="0.8" />
+      <circle cx="100" cy="128" r="1.6" fill={`url(#${gold})`} />
     </svg>
   );
 }
 
+/**
+ * Logo du site (badge). `compact` : version réduite (mobile, back-office).
+ * `tone` est conservé pour compatibilité (le badge a ses propres couleurs).
+ */
 export function Logo({
   className,
   compact = false,
-  tone = "dark",
+  size,
 }: {
   className?: string;
   compact?: boolean;
   tone?: "dark" | "light";
+  size?: string;
 }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-2.5",
-        tone === "light" ? "text-background" : "text-foreground",
-        className,
-      )}
-    >
-      <LogoMark className={compact ? "h-8 w-6" : "h-10 w-7 md:h-12 md:w-9"} />
-      <span className="flex flex-col items-start leading-none">
-        <span
-          className={cn(
-            "font-display font-normal tracking-[0.32em]",
-            compact ? "text-lg" : "text-xl md:text-[1.7rem]",
-          )}
-        >
-          MBE
-        </span>
-        <span
-          className={cn(
-            "mt-1 font-sans font-normal uppercase tracking-[0.42em]",
-            compact ? "text-[0.5rem]" : "text-[0.5rem] md:text-[0.6rem]",
-          )}
-        >
-          StylishDress
-        </span>
-      </span>
-      <span className="sr-only">MBE StylishDress</span>
+    <span className={cn("inline-flex items-center", className)}>
+      <LogoBadge className={size ?? (compact ? "size-12" : "size-[4.5rem]")} />
     </span>
   );
 }

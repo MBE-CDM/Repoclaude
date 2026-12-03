@@ -34,7 +34,7 @@ export async function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-foreground/10 bg-background/90 backdrop-blur-md">
-      <div className="container grid h-16 grid-cols-[1fr_auto_1fr] items-center md:h-20">
+      <div className="container grid h-16 grid-cols-[1fr_auto_1fr] items-center md:h-24">
         <nav aria-label="Univers" className="flex items-center gap-6">
           <MobileMenu groups={groups} accountHref={accountHref} accountLabel={accountLabel} />
           <Link href="/femme" className="eyebrow link-underline hidden md:inline">

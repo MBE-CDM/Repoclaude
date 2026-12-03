@@ -4,7 +4,7 @@ import { Logo } from "@/components/brand/logo";
 export function MaintenancePage({ message }: { message: string }) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-10 px-6 text-center">
-      <Logo />
+      <Logo size="size-36" />
       <div className="max-w-xl space-y-6">
         <h1 className="display text-5xl md:text-7xl">
           Site en <em>maintenance</em>

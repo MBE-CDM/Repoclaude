@@ -449,17 +449,27 @@ function dessinerConnecteur(c) {
 }
 
 /* Table de correspondance : la table de la fiche (§ 7) avec ses libellés, le code réellement transmis et le point ouvert. */
-function tableCorrespondance(nom, t, ref) {
+function tableCorrespondance(nom, t, ref, erreurs = etat.def?.erreurs) {
+  const codeRejet = ((erreurs || []).find(e => /table/i.test(e.cause || '')) || {}).code || 'rejet';
   const n = Object.keys(t).length;
   if (!ref) return `<details><summary><b>${esc(nom)}</b> <span class="doux">${n} entrées</span></summary><table>${Object.entries(t).map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td>${esc(v === '' ? '(vide)' : v)}</td></tr>`).join('')}</table></details>`;
-  const ic = ref.colonnes.indexOf(ref.colonneCle), iv = ref.colonnes.indexOf(ref.colonneValeur);
-  const ecarts = ref.lignes.filter(l => t[l[ic]] !== ((ref.choix || {})[l[ic]] ?? l[iv])).length;
-  return `<details open><summary><b>${esc(nom)}</b> <span class="doux">${n} entrées · reçu : ${esc(ref.colonneCle)} → transmis : ${esc(ref.colonneValeur)}</span> ${ecarts ? puce(ecarts + ' écart(s) avec la fiche', 'ko') : puce('conforme à la fiche', 'ok')}</summary>
+  // Clé simple (« Type contrat ») ou composée (« Code banque + Motif banque (Sort) » → 007|20)
+  const ics = String(ref.colonneCle || '').split(' + ').map(c => ref.colonnes.indexOf(c)), iv = ref.colonnes.indexOf(ref.colonneValeur);
+  const ic = ics[0];
+  const cleDe = l => ics.map(i => String(l[i] ?? '').replace('(vide)', '').trim()).join('|');
+  const attendu = l => { const v = String(l[iv] ?? '').split(/\s+/)[0]; return v === '—' || v === '-' ? '' : v; };
+  // Une clé présente plusieurs fois dans la fiche : la première ligne fait foi, les suivantes sont des doublons
+  const premiere = new Map(); ref.lignes.forEach((l, i) => { if (!premiere.has(cleDe(l))) premiere.set(cleDe(l), i); });
+  const doublon = (l, i) => premiere.get(cleDe(l)) !== i;
+  const contradictoires = ref.lignes.filter((l, i) => doublon(l, i) && attendu(l) !== attendu(ref.lignes[premiere.get(cleDe(l))])).length;
+  const ecarts = ref.lignes.filter((l, i) => !doublon(l, i) && t[cleDe(l)] !== ((ref.choix || {})[cleDe(l)] ?? attendu(l))).length;
+  return `<details open><summary><b>${esc(nom)}</b> <span class="doux">${n} entrées · reçu : ${esc(ref.colonneCle)} → transmis : ${esc(ref.colonneValeur)}</span> ${ecarts ? puce(ecarts + ' écart(s) avec la fiche', 'ko') : puce('conforme à la fiche', 'ok')}${contradictoires ? ' ' + puce(contradictoires + ' doublon(s) contradictoire(s) dans la fiche', 'att') : ''}</summary>
     ${ref.description ? `<div class="doux" style="margin:6px 0">${esc(ref.description)}</div>` : ''}
-    <div class="defile"><table><thead><tr>${ref.colonnes.map((c, i) => `<th>${esc(c)}${i === ic ? ' <span class="puce cx">reçu</span>' : ''}${i === iv ? ' <span class="puce cx">transmis</span>' : ''}</th>`).join('')}<th>Code transmis par le middleware</th></tr></thead><tbody>
-    ${ref.lignes.map(l => { const k = l[ic], code = t[k], choix = (ref.choix || {})[k];
-      return `<tr>${l.map((c, i) => `<td>${i === ic || i === iv ? `<b>${esc(c)}</b>` : esc(c)}</td>`).join('')}<td>${code === undefined ? puce('absent', 'ko') : `<code>${esc(code)}</code>`}${choix ? ' <span class="puce att">choix à confirmer</span>' : ''}</td></tr>`; }).join('')}
-    <tr><td colspan="${ref.colonnes.length}" class="doux">Toute autre valeur de « ${esc(ref.colonneCle)} »</td><td>${puce('rejet E004', 'ko')}</td></tr>
+    <div class="defile"><table><thead><tr>${ref.colonnes.map((c, i) => `<th>${esc(c)}${ics.includes(i) ? ' <span class="puce cx">reçu</span>' : ''}${i === iv ? ' <span class="puce cx">transmis</span>' : ''}</th>`).join('')}<th>Code transmis par le middleware</th></tr></thead><tbody>
+    ${ref.lignes.map((l, n) => { const k = cleDe(l), code = t[k], choix = (ref.choix || {})[k];
+      const contradiction = doublon(l, n) && attendu(l) !== attendu(ref.lignes[premiere.get(k)]);
+      return `<tr>${l.map((c, i) => `<td>${ics.includes(i) || i === iv ? `<b>${esc(c)}</b>` : esc(c)}</td>`).join('')}<td>${code === undefined ? puce('absent', 'ko') : code === '' ? '<span class="doux">(non transmis)</span>' : `<code>${esc(code)}</code>`}${choix ? ' <span class="puce att">choix à confirmer</span>' : ''}${contradiction ? ' ' + puce('doublon : ligne ignorée, à arbitrer', 'att') : ''}</td></tr>`; }).join('')}
+    <tr><td colspan="${ref.colonnes.length}" class="doux">Toute autre valeur de « ${esc(ref.colonneCle)} »</td><td>${puce('rejet ' + codeRejet, 'ko')}</td></tr>
     </tbody></table></div>
     ${ref.pointOuvert ? `<div class="alerte">${esc(ref.pointOuvert)}</div>` : ''}
   </details>`;

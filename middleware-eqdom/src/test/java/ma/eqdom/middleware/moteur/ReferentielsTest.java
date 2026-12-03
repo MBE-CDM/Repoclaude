@@ -13,16 +13,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReferentielsTest {
 
     public static Map<String, String> attendu(DefinitionFlux.Referentiel r) {
-        int cle = r.colonnes().indexOf(r.colonneCle()), val = r.colonnes().indexOf(r.colonneValeur());
-        assertThat(cle).as("colonne clé « %s »", r.colonneCle()).isNotNegative();
+        // Clé simple (« Type contrat ») ou composée (« Code banque + Motif banque (Sort) » → 007|20)
+        var cles = java.util.Arrays.stream(r.colonneCle().split(" \\+ ")).map(c -> r.colonnes().indexOf(c)).toList();
+        int val = r.colonnes().indexOf(r.colonneValeur());
+        assertThat(cles).as("colonne(s) clé « %s »", r.colonneCle()).doesNotContain(-1);
         assertThat(val).as("colonne valeur « %s »", r.colonneValeur()).isNotNegative();
         Map<String, String> m = new LinkedHashMap<>();
         for (var l : r.lignes()) {
-            String k = l.get(cle), v = l.get(val);
+            String k = String.join("|", cles.stream().map(i -> l.get(i).replace("(vide)", "").trim()).toList()), v = l.get(val);
+            if (v.equals("—") || v.equals("-")) v = "";   // « — » : rien à transmettre
             String choisi = r.choix() == null ? null : r.choix().get(k);
             if (choisi == null) assertThat(v).as("« %s » porte plusieurs codes : indiquer le code retenu dans « choix »", v).doesNotContainPattern("\\s(et|ou)\\s|/|,");
             else assertThat(v.split("\\s+|/|,")).as("le code retenu pour %s doit figurer dans la fiche (« %s »)", k, v).contains(choisi);
-            m.put(k, choisi == null ? v : choisi);
+            m.putIfAbsent(k, choisi == null ? v : choisi);   // doublon de la fiche : la première ligne fait foi (signalé en note)
         }
         return m;
     }

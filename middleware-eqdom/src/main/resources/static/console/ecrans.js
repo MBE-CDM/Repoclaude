@@ -490,7 +490,7 @@ async function ecranTranscos() {
   const defs = await definitions();
   const avec = etat.flux.filter(f => Object.keys(defs[f.code]?.transcos || {}).length);
   $('#principal').innerHTML = `${entetePage('Transcodifications', 'Tables de correspondance des fiches (§ 7), telles que le middleware les applique')}
-    ${avec.map(f => carte(`${f.code} · ${f.libelle}`, Object.entries(defs[f.code].transcos).map(([n, t]) => tableCorrespondance(n, t, (defs[f.code].referentiels || {})[n])).join(''))).join('') || carte('Tables', etatVide('Aucune table'))}`;
+    ${avec.map(f => carte(`${f.code} · ${f.libelle}`, Object.entries(defs[f.code].transcos).map(([n, t]) => tableCorrespondance(n, t, (defs[f.code].referentiels || {})[n], defs[f.code].erreurs)).join(''))).join('') || carte('Tables', etatVide('Aucune table'))}`;
 }
 
 async function ecranPlanification() {

@@ -65,7 +65,7 @@ public final class ImportFiche {
         boolean champsDeclares = !champs.isEmpty();
         for (TableMapping t : tables) {
             List<RegleMapping> regles = new ArrayList<>();
-            for (List<String> l : t.tableau.lignes().subList(1, t.tableau.lignes().size())) {
+            for (List<String> ligne : t.tableau.lignes().subList(1, t.tableau.lignes().size())) for (List<String> l : parCible(ligne, t)) {
                 RegleMapping r = regle(l, t, transcos);
                 if (r == null) continue;
                 regles.add(r);
@@ -101,6 +101,16 @@ public final class ImportFiche {
         // 5. Exemples, données sensibles, points ouverts
         List<DefinitionFlux.Exemple> exemples = exemples(entree, sortie, etapes);
         extraireTranscos(transcos, exemples);
+        if (!modelesComposites.isEmpty()) {
+            java.util.function.UnaryOperator<RegleMapping> composite = r -> {
+                for (var e : modelesComposites.entrySet())
+                    if (r.transformations() != null && r.transformations().contains("transco(" + e.getKey() + ")"))
+                        return new RegleMapping(r.cible(), null, e.getValue(), r.constante(), r.transformations(), r.condition(), r.type(), r.obligatoire(), r.obligatoireSi(), r.description());
+                return r;
+            };
+            mapping.replaceAll(composite);
+            etapes.forEach(e -> e.corps().replaceAll(composite));
+        }
         List<String> sensibles = sensibles();
         List<String> notes = new ArrayList<>();
         String po = valeurLigne("Notes / points ouverts");
@@ -132,6 +142,56 @@ public final class ImportFiche {
     private record TranscoAExtraire(String table, String cible, List<String> sources, String transfo, String texteSource, String texteCible) {}
     private final List<TranscoAExtraire> aExtraire = new ArrayList<>();
     private final Map<String, DefinitionFlux.Referentiel> referentiels = new LinkedHashMap<>();
+    /** Champ source → description fonctionnelle (colonnes entre « Obl. » et le champ cible de la table de mapping). */
+    private final Map<String, String> descriptionsSource = new LinkedHashMap<>();
+    /** Table à clé composée → modèle de la clé (ex. motifs → {code_banque_recouv}|{code_retour_bq}). */
+    private final Map<String, String> modelesComposites = new LinkedHashMap<>();
+
+    /** « action / statusCode » dans la colonne cible : une ligne par champ cible. */
+    private static List<List<String>> parCible(List<String> l, TableMapping t) {
+        String c = cel(l, t.cible());
+        if (!c.matches("[A-Za-z_]\\w*(\\s*/\\s*[A-Za-z_]\\w*)+")) return List.of(l);
+        List<List<String>> r = new ArrayList<>();
+        for (String nom : c.split("\\s*/\\s*")) { List<String> copie = new ArrayList<>(l); copie.set(t.cible(), nom); r.add(copie); }
+        return r;
+    }
+
+    /**
+     * Clé composée : quand la règle dit « code banque + motif banque → code Eqdom », la clé de la table est la concaténation
+     * des colonnes « Code banque » et « Motif banque » (séparées par |), et le champ source de chaque partie est retrouvé
+     * par sa description fonctionnelle dans la table de mapping (« code de la banque de recouvrement », « motif banque »).
+     */
+    private List<Integer> composite(TranscoAExtraire x, Tableau t, int v, List<Integer> cles) {
+        if (cles.size() != 1 || x.transfo() == null || x.sources().size() != 1) return cles;
+        String[] parts = x.transfo().split("→|->")[0].replaceAll("(?i)transcodification", "").split("\\+");
+        if (parts.length < 2) return cles;
+        List<String> h = t.entete();
+        List<Integer> cols = new ArrayList<>();
+        List<String> sources = new ArrayList<>();
+        for (String part : parts) {
+            java.util.Set<String> mp = mots(part);
+            int col = -1, meilleur = 0;
+            for (int i = 0; i < h.size(); i++) {
+                if (i == v || cols.contains(i)) continue;
+                java.util.Set<String> mh = mots(h.get(i));
+                int commun = intersection(mp, mh), score = 2 * commun - (mh.size() - commun);
+                if (commun > 0 && score > meilleur) { meilleur = score; col = i; }
+            }
+            String source = null; int ms = 0;
+            for (var e : descriptionsSource.entrySet()) {
+                if (sources.contains(e.getKey())) continue;
+                int score = 10 * intersection(mp, mots(e.getValue())) + intersection(mp, mots(e.getKey()));
+                if (score > ms) { ms = score; source = e.getKey(); }
+            }
+            if (col < 0 || source == null) return cles;
+            cols.add(col); sources.add(source);
+        }
+        if (!sources.contains(x.sources().get(0))) return cles;
+        modelesComposites.put(x.table(), "{" + String.join("}|{", sources) + "}");
+        avertissements.add("Table « " + x.table() + " » : clé composée " + String.join(" + ", cols.stream().map(i -> cel(h, i)).toList())
+                + " (modèle " + modelesComposites.get(x.table()) + ").");
+        return cols;
+    }
 
     /**
      * Remplit chaque table de correspondance à partir des tableaux de la fiche :
@@ -177,7 +237,8 @@ public final class ImportFiche {
 
 
     /** Remplit la table exécutable et le référentiel à partir des colonnes clé et valeur d'un tableau de la fiche. */
-    private boolean remplir(TranscoAExtraire x, Map<String, String> table, Tableau t, int v, List<Integer> cles) {
+    private boolean remplir(TranscoAExtraire x, Map<String, String> table, Tableau t, int v, List<Integer> clesTrouvees) {
+                List<Integer> cles = composite(x, t, v, clesTrouvees);
                 Map<String, String> choix = new LinkedHashMap<>();
                 Map<String, List<String>> multiples = new LinkedHashMap<>();
                 for (List<String> r : t.lignes().subList(1, t.lignes().size())) {
@@ -191,14 +252,19 @@ public final class ImportFiche {
                 }
                 multiples.forEach((cellule, cs) -> avertissements.add("Table « " + x.table() + " » : la fiche indique « " + cellule + " » pour " + String.join(", ", cs)
                         + " ; « " + cellule.split("\\s+")[0] + " » est transmis (premier code). Code unique à confirmer par le métier."));
-                referentiels.put(x.table(), referentiel(t, cel(t.entete(), cles.get(0)), cel(t.entete(), v), choix));
+                referentiels.put(x.table(), referentiel(t, String.join(" + ", cles.stream().map(i -> cel(t.entete(), i)).toList()), cel(t.entete(), v), choix));
+                Map<String, List<String>> contradictions = new LinkedHashMap<>();
                 for (List<String> r : t.lignes().subList(1, t.lignes().size())) {
                     String valeur = cel(r, v).split("\\s+")[0];
                     String cle = String.join("|", cles.stream().map(i -> cel(r, i).replace("(vide)", "")).toList());
-                    if (cle.isEmpty() || cle.startsWith("…") || cle.startsWith("...") || valeur.equals("—") || valeur.startsWith("…")) continue;
+                    if (cle.isEmpty() || cle.startsWith("…") || cle.startsWith("...") || valeur.startsWith("…")) continue;
+                    if (valeur.equals("—") || valeur.equals("-")) valeur = "";   // « — » : rien à transmettre pour cette clé
                     if (valeur.equalsIgnoreCase("à") || valeur.equalsIgnoreCase("selon")) { valeur = cel(r, v); avertissements.add("Table « " + x.table() + " » : valeur à compléter pour « " + cle + " » (" + valeur + ")."); }
-                    table.putIfAbsent(cle, valeur);
+                    String deja = table.putIfAbsent(cle, valeur);
+                    if (deja != null && !deja.equals(valeur)) contradictions.computeIfAbsent(cle, k -> new ArrayList<>(List.of(deja))).add(valeur);
                 }
+                contradictions.forEach((cle, vs) -> avertissements.add("Table « " + x.table() + " » : « " + cle + " » apparaît avec des valeurs différentes ("
+                        + String.join(", ", vs) + ") ; « " + vs.get(0) + " » est retenue (première ligne), à arbitrer par le métier."));
         return !table.isEmpty();
     }
 
@@ -383,6 +449,9 @@ public final class ImportFiche {
     }
 
     private RegleMapping regle(List<String> l, TableMapping t, Map<String, Map<String, String>> transcos) {
+        String src0 = nomChamp(cel(l, t.source()));
+        if (src0 != null && t.oblSource() >= 0 && t.cible() > t.oblSource() + 1)
+            descriptionsSource.putIfAbsent(src0, String.join(" ", l.subList(t.oblSource() + 1, Math.min(t.cible(), l.size()))));
         String cibleBrute = cel(l, t.cible());
         String cible = nomChamp(cibleBrute.replace(" (chemin)", ""));
         if (cible == null || cibleBrute.toLowerCase().startsWith("non transmis")) return null;

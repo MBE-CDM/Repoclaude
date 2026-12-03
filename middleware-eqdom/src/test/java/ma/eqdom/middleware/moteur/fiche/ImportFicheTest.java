@@ -65,6 +65,26 @@ class ImportFicheTest {
         assertThat(ReferentielsTestAcces.attendu(ref)).containsExactlyInAnyOrderEntriesOf(d.transcos().get("typprd"));
     }
 
+    /** FPAY-02 : table des motifs à clé composée (code banque + motif banque) et table des sorts à deux cibles (action / statusCode). */
+    @Test void paragraphe7DeFpay02TableDesMotifsACleComposee() throws Exception {
+        var r = importer("FPAY-02");
+        var d = r.definition();
+        var motifs = d.transcos().get("rejectedReason");
+        assertThat(motifs).hasSize(155).containsEntry("007|20", "001").containsEntry("007|12", "003").containsEntry("350|", "004");
+        assertThat(d.transcos().get("statusCode")).containsEntry("REJET", "IMP").containsEntry("REMISE", "ENC").containsEntry("REUSSI", "");
+        assertThat(d.transcos().get("action")).containsEntry("REUSSI", "PAYMENT").containsEntry("REJET", "STATUS");
+        var regles = d.sortie().etapes().get(0).corps();
+        assertThat(regles).anyMatch(x -> "rejectedReason".equals(x.cible()) && "{code_banque_recouv}|{code_retour_bq}".equals(x.modele()) && x.source() == null);
+        assertThat(regles).anyMatch(x -> "statusCode".equals(x.cible()) && "libelle_sort".equals(x.source()));
+        assertThat(d.referentiels().get("rejectedReason").lignes()).hasSize(158);
+        assertThat(r.avertissements()).anyMatch(a -> a.contains("« 350| »") && a.contains("004, 003"));
+        var livree = new ma.eqdom.middleware.moteur.RegistreFlux(java.nio.file.Path.of("target/aucun-flux-importe")).get("FPAY02").orElseThrow();
+        assertThat(motifs).containsExactlyInAnyOrderEntriesOf(livree.transcos().get("motifs"));
+        assertThat(d.transcos().get("statusCode")).containsExactlyInAnyOrderEntriesOf(livree.transcos().get("sortStatut"));
+        for (var e : d.referentiels().entrySet())
+            assertThat(ReferentielsTestAcces.attendu(e.getValue())).as(e.getKey()).containsExactlyInAnyOrderEntriesOf(d.transcos().get(e.getKey()));
+    }
+
     /** Fiche où le code produit est « CP » et dont l'exemple ne permet pas de repérer la table : repérage par la section § 7. */
     @Test void paragraphe7TrouveSansExempleParLaSectionCorrespondance() throws Exception {
         var r = importer("FPAY-01-p7-CP-sans-exemple");

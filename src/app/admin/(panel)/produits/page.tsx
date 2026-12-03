@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { skipOptimization } from "@/lib/images";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
@@ -95,7 +96,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
                           alt=""
                           fill
                           sizes="48px"
-                          unoptimized={img.url.endsWith(".svg")}
+                          unoptimized={skipOptimization(img.url)}
                           className="object-cover"
                         />
                       )}

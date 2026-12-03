@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { skipOptimization } from "@/lib/images";
 import Image from "next/image";
 import Link from "next/link";
 import { Lock } from "lucide-react";
@@ -198,7 +199,7 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
                       alt=""
                       fill
                       sizes="56px"
-                      unoptimized={l.image.endsWith(".svg")}
+                      unoptimized={skipOptimization(l.image)}
                       className="object-cover"
                     />
                   )}

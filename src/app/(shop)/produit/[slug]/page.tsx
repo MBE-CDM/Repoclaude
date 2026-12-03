@@ -78,7 +78,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
           salePrice: product.salePrice,
           gender: product.category.gender,
           breadcrumb: `${GENDER[product.category.gender]} · ${product.category.name}`,
-          images: product.images.map((i) => ({ url: i.url, alt: i.alt })),
+          images: product.images.map((i) => ({
+            url: i.url,
+            alt: i.alt,
+            credit: i.credit,
+            creditUrl: i.creditUrl,
+          })),
           variants: product.variants.map((v) => ({
             id: v.id,
             size: v.size,

@@ -74,7 +74,11 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         <Kpi
           label="Produits en rupture"
           value={String(d.outOfStockProducts.length)}
-          sub={`${d.outOfStockVariants} variante(s) à 0 en stock`}
+          sub={
+            d.outOfStockProducts.length
+              ? `${d.outOfStockProducts.slice(0, 2).map((p) => p.name).join(", ")}${d.outOfStockProducts.length > 2 ? "…" : ""} · ${d.outOfStockVariants} variante(s) à 0`
+              : `${d.outOfStockVariants} variante(s) à 0 en stock`
+          }
           href="/admin/produits?stock=rupture"
           tone={d.outOfStockProducts.length ? "alert" : undefined}
         />

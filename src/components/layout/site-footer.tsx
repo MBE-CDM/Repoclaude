@@ -29,6 +29,7 @@ const COLUMNS = [
       ["CGV", "/cgv"],
       ["Mentions légales", "/mentions-legales"],
       ["Confidentialité", "/confidentialite"],
+      ["Crédits photos", "/credits-photos"],
     ],
   },
 ] as const;

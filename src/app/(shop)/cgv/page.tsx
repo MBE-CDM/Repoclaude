@@ -8,9 +8,10 @@ export default function Page() {
       <section>
         <h2>1. Objet</h2>
         <p>
-          Les présentes conditions régissent les ventes conclues sur le site MBE StylishDress entre {COMPANY.name} (« le
-          Vendeur ») et toute personne effectuant un achat (« le Client »), conformément à la loi n° 31-08
-          édictant des mesures de protection du consommateur. Toute commande implique leur acceptation.
+          Les présentes conditions régissent les ventes conclues sur le site MBE StylishDress entre{" "}
+          {COMPANY.name} (« le Vendeur ») et toute personne effectuant un achat (« le Client »), conformément
+          à la loi n° 31-08 édictant des mesures de protection du consommateur. Toute commande implique leur
+          acceptation.
         </p>
       </section>
       <section>

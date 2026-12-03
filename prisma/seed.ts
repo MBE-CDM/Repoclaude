@@ -9,9 +9,10 @@
  * Les images sont des visuels SVG générés localement (public/images/seed)
  * afin que le projet fonctionne sans dépendance réseau.
  */
-import { PrismaClient, Gender, Role, Size, PromotionType, OrderStatus } from "@prisma/client";
+import { PrismaClient, Gender, Role, PromotionType, type OrderStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import fs from "node:fs";
+import { COLLECTION } from "./data/collection";
 import path from "node:path";
 
 const prisma = new PrismaClient();
@@ -19,21 +20,6 @@ const prisma = new PrismaClient();
 // -----------------------------------------------------------------------------
 // Données de référence
 // -----------------------------------------------------------------------------
-
-const COLORS: Record<string, string> = {
-  Noir: "#111111",
-  Blanc: "#F7F4EE",
-  Gris: "#A39E96",
-  Marine: "#1E3A5F",
-  Beige: "#D6C3A5",
-  Kaki: "#6B6B3A",
-  Bordeaux: "#7A1F2B",
-  Terracotta: "#C0603A",
-  "Bleu ciel": "#9CC3E6",
-  Rose: "#E8B4BC",
-  Vert: "#3F6B4F",
-  Denim: "#3B5B85",
-};
 
 type CategorySeed = { key: string; name: string; slug: string; gender: Gender };
 
@@ -46,217 +32,8 @@ const CATEGORIES: CategorySeed[] = [
   { key: "f-pantalons", name: "Pantalons", slug: "femme-pantalons", gender: Gender.FEMME },
 ];
 
-type ProductSeed = {
-  name: string;
-  category: string;
-  description: string;
-  price: number; // MAD TTC
-  salePrice?: number; // MAD TTC
-  colors: string[];
-  sizes: Size[];
-  featured?: boolean;
-};
-
-const ALL: Size[] = [Size.XS, Size.S, Size.M, Size.L, Size.XL, Size.XXL];
-const MEN: Size[] = [Size.S, Size.M, Size.L, Size.XL, Size.XXL];
-const WOMEN: Size[] = [Size.XS, Size.S, Size.M, Size.L, Size.XL];
-
-const PRODUCTS: ProductSeed[] = [
-  // --- Homme : T-shirts (4)
-  {
-    name: "T-shirt Essentiel Coton Bio",
-    category: "h-tshirts",
-    price: 149,
-    colors: ["Blanc", "Noir", "Marine"],
-    sizes: MEN,
-    featured: true,
-    description:
-      "Le basique indispensable : coton biologique 180 g/m², coupe droite, col rond renforcé. Doux, respirant et résistant au lavage.",
-  },
-  {
-    name: "T-shirt Col V Slub",
-    category: "h-tshirts",
-    price: 169,
-    salePrice: 129,
-    colors: ["Gris", "Kaki"],
-    sizes: MEN,
-    description:
-      "Jersey flammé à l'aspect légèrement texturé, col V discret. Idéal sous une veste ou seul l'été.",
-  },
-  {
-    name: "Polo Piqué Classique",
-    category: "h-tshirts",
-    price: 259,
-    colors: ["Marine", "Blanc", "Bordeaux"],
-    sizes: MEN,
-    featured: true,
-    description:
-      "Polo en maille piquée 100 % coton, patte de boutonnage à deux boutons et bords côtes. Élégant au quotidien.",
-  },
-  {
-    name: "T-shirt Oversize Lourd",
-    category: "h-tshirts",
-    price: 199,
-    salePrice: 159,
-    colors: ["Noir", "Beige"],
-    sizes: MEN,
-    description: "Coupe ample et épaules tombantes, coton épais 240 g/m² pour un tombé structuré.",
-  },
-
-  // --- Homme : Pantalons (3)
-  {
-    name: "Chino Slim Stretch",
-    category: "h-pantalons",
-    price: 349,
-    colors: ["Beige", "Marine", "Kaki"],
-    sizes: MEN,
-    featured: true,
-    description:
-      "Chino en sergé de coton stretch, coupe slim confortable. Se porte aussi bien au bureau qu'en week-end.",
-  },
-  {
-    name: "Jean Droit Brut",
-    category: "h-pantalons",
-    price: 399,
-    salePrice: 319,
-    colors: ["Denim", "Noir"],
-    sizes: MEN,
-    description: "Denim 12 oz légèrement stretch, coupe droite intemporelle, cinq poches.",
-  },
-  {
-    name: "Jogger Molleton",
-    category: "h-pantalons",
-    price: 249,
-    colors: ["Gris", "Noir"],
-    sizes: MEN,
-    description:
-      "Pantalon de détente en molleton gratté, taille élastiquée avec cordon, chevilles resserrées.",
-  },
-
-  // --- Homme : Vestes (3)
-  {
-    name: "Surchemise en Velours",
-    category: "h-vestes",
-    price: 499,
-    colors: ["Kaki", "Terracotta"],
-    sizes: MEN,
-    description:
-      "Surchemise en velours côtelé, deux poches poitrine. Une couche intermédiaire parfaite à la mi-saison.",
-  },
-  {
-    name: "Veste en Jean Classique",
-    category: "h-vestes",
-    price: 549,
-    salePrice: 439,
-    colors: ["Denim"],
-    sizes: MEN,
-    featured: true,
-    description:
-      "La veste en jean intemporelle : denim rigide, boutons métalliques, coupe légèrement courte.",
-  },
-  {
-    name: "Doudoune Légère Sans Manches",
-    category: "h-vestes",
-    price: 599,
-    colors: ["Marine", "Noir"],
-    sizes: MEN,
-    description: "Gilet matelassé ultraléger et compressible, idéal pour les matinées fraîches.",
-  },
-
-  // --- Femme : Robes (4)
-  {
-    name: "Robe Chemise en Lin",
-    category: "f-robes",
-    price: 459,
-    colors: ["Blanc", "Beige", "Bleu ciel"],
-    sizes: WOMEN,
-    featured: true,
-    description:
-      "Robe chemise mi-longue en lin lavé, ceinture à nouer. Fraîche et élégante pour les journées chaudes.",
-  },
-  {
-    name: "Robe Midi Fleurie",
-    category: "f-robes",
-    price: 429,
-    salePrice: 299,
-    colors: ["Rose", "Bordeaux"],
-    sizes: WOMEN,
-    description: "Robe fluide en viscose imprimée, manches courtes et jupe évasée. Légère et confortable.",
-  },
-  {
-    name: "Robe Pull en Maille",
-    category: "f-robes",
-    price: 389,
-    colors: ["Gris", "Noir"],
-    sizes: WOMEN,
-    description: "Robe en maille côtelée douce, col montant, coupe près du corps. Le cocooning chic.",
-  },
-  {
-    name: "Robe T-shirt Coton",
-    category: "f-robes",
-    price: 219,
-    colors: ["Noir", "Kaki", "Blanc"],
-    sizes: ALL,
-    description: "La robe facile du quotidien : jersey de coton, coupe droite, longueur genou.",
-  },
-
-  // --- Femme : Tops (3)
-  {
-    name: "Blouse Fluide Col Lavallière",
-    category: "f-tops",
-    price: 289,
-    salePrice: 229,
-    colors: ["Blanc", "Terracotta"],
-    sizes: WOMEN,
-    featured: true,
-    description: "Blouse en crêpe fluide avec lavallière amovible. Se porte rentrée ou sur un jean.",
-  },
-  {
-    name: "Top Côtelé Débardeur",
-    category: "f-tops",
-    price: 119,
-    colors: ["Noir", "Blanc", "Beige"],
-    sizes: ALL,
-    description: "Débardeur ajusté en maille côtelée stretch. Une base idéale pour toutes les tenues.",
-  },
-  {
-    name: "Chemise Oversize Rayée",
-    category: "f-tops",
-    price: 279,
-    colors: ["Bleu ciel", "Blanc"],
-    sizes: WOMEN,
-    description: "Chemise ample en popeline de coton rayée, manches longues retroussables.",
-  },
-
-  // --- Femme : Pantalons (3)
-  {
-    name: "Pantalon Large Taille Haute",
-    category: "f-pantalons",
-    price: 369,
-    colors: ["Noir", "Beige"],
-    sizes: WOMEN,
-    featured: true,
-    description:
-      "Pantalon à jambes larges et taille haute, plis marqués. Allonge la silhouette avec élégance.",
-  },
-  {
-    name: "Jean Mom Fit",
-    category: "f-pantalons",
-    price: 379,
-    salePrice: 299,
-    colors: ["Denim", "Bleu ciel"],
-    sizes: WOMEN,
-    description: "Jean taille haute coupe mom, jambe légèrement fuselée, denim 100 % coton.",
-  },
-  {
-    name: "Pantalon Fluide en Lin",
-    category: "f-pantalons",
-    price: 339,
-    colors: ["Blanc", "Vert", "Terracotta"],
-    sizes: WOMEN,
-    description: "Pantalon en lin et viscose, taille élastiquée et cordon. Confort absolu par temps chaud.",
-  },
-];
+// Catalogue : voir prisma/data/collection.ts (photos réelles Unsplash, couleurs fidèles aux photos)
+const PRODUCTS = COLLECTION;
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -319,12 +96,22 @@ function productSvg(category: string, hex: string, variant: number): string {
 </svg>`;
 }
 
+type UnsplashPhoto = { url: string; photographer: string; photographerUrl: string; downloadLocation: string };
+const usedPhotos: UnsplashPhoto[] = [];
+
+/** Manifeste des photos Unsplash (généré par scripts/fetch-unsplash-collection.ts). */
+function loadUnsplashManifest(): Record<string, UnsplashPhoto[]> | null {
+  const file = path.join(process.cwd(), "prisma", "data", "unsplash-collection.json");
+  if (!fs.existsSync(file) || process.env.SEED_PHOTOS === "svg") return null;
+  return JSON.parse(fs.readFileSync(file, "utf8")).collection;
+}
+
 const IMAGE_DIR = path.join(process.cwd(), "public", "images", "seed");
 
-function ensureImage(slug: string, category: string, color: string, position: number): string {
+function ensureImage(slug: string, category: string, color: string, hex: string, position: number): string {
   const file = `${slug}-${slugify(color)}.svg`;
   const full = path.join(IMAGE_DIR, file);
-  if (!fs.existsSync(full)) fs.writeFileSync(full, productSvg(category, COLORS[color]!, position));
+  if (!fs.existsSync(full)) fs.writeFileSync(full, productSvg(category, hex, position));
   return `/images/seed/${file}`;
 }
 
@@ -431,28 +218,51 @@ async function main() {
 
   // --- Produits & variantes ---------------------------------------------------
   let variantCount = 0;
+  const manifest = loadUnsplashManifest();
   for (const [i, p] of PRODUCTS.entries()) {
     const slug = slugify(p.name);
     const createdAt = new Date(Date.now() - (PRODUCTS.length - i) * 24 * 3600 * 1000);
+    const colors = [...new Map(p.photos.map((ph) => [ph.color, ph.hex])).entries()];
 
-    const variants = p.colors.flatMap((color) =>
+    const variants = colors.flatMap(([color, hex]) =>
       p.sizes.map((size) => {
         // ~15 % des variantes en rupture pour tester l'affichage grisé
         const stock = rand() < 0.15 ? 0 : Math.floor(rand() * 25) + 1;
+        const initials = slug
+          .split("-")
+          .map((w) => w[0])
+          .join("")
+          .toUpperCase();
         return {
           size,
           color,
-          colorHex: COLORS[color],
-          sku: `${slug
-            .split("-")
-            .map((w) => w[0])
-            .join("")
-            .toUpperCase()}-${String(i + 1).padStart(3, "0")}-${slugify(color).slice(0, 3).toUpperCase()}-${size}`,
+          colorHex: hex,
+          sku: `${initials}-${String(i + 1).padStart(3, "0")}-${slugify(color).slice(0, 3).toUpperCase()}-${size}`,
           stock,
         };
       }),
     );
     variantCount += variants.length;
+
+    // Photos réelles (Unsplash, servies par leur CDN) ; visuel SVG de secours sinon
+    const images = p.photos.map((ph, position) => {
+      const photo = manifest?.[ph.cat]?.[ph.index];
+      if (photo) {
+        usedPhotos.push(photo);
+        return {
+          url: photo.url,
+          alt: `${p.name} — ${ph.color}`,
+          credit: photo.photographer,
+          creditUrl: photo.photographerUrl,
+          position,
+        };
+      }
+      return {
+        url: ensureImage(slug, p.category, ph.color, ph.hex, position),
+        alt: `${p.name} — ${ph.color}`,
+        position,
+      };
+    });
 
     await prisma.product.create({
       data: {
@@ -461,16 +271,10 @@ async function main() {
         description: p.description,
         price: p.price * 100,
         salePrice: p.salePrice ? p.salePrice * 100 : null,
-        categoryId: categoryIds[p.category],
+        categoryId: categoryIds[p.category]!,
         featured: p.featured ?? false,
         createdAt,
-        images: {
-          create: p.colors.map((color, position) => ({
-            url: ensureImage(slug, p.category, color, position),
-            alt: `${p.name} — ${color}`,
-            position,
-          })),
-        },
+        images: { create: images },
         variants: { create: variants },
       },
     });
@@ -509,10 +313,12 @@ async function main() {
 
   // Un produit entièrement en rupture, pour l'indicateur du tableau de bord
   await prisma.productVariant.updateMany({
-    where: { product: { slug: "doudoune-legere-sans-manches" } },
+    where: { product: { slug: "pantalon-slim-ville" } },
     data: { stock: 0 },
   });
 
+  if (usedPhotos.length)
+    console.log(`📷 ${usedPhotos.length} photos réelles (Unsplash) rattachées aux produits.`);
   console.log(
     `✅ Seed terminé : 4 utilisateurs, ${CATEGORIES.length} catégories, ${PRODUCTS.length} produits, ${variantCount} variantes, 2 codes promo, ${orderCount} commandes.`,
   );

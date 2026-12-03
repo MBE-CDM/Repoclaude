@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { skipOptimization } from "@/lib/images";
 import Link from "next/link";
 
 import { ProductCard } from "@/components/shop/product-card";
@@ -65,7 +66,7 @@ export default async function HomePage() {
                     fill
                     priority
                     sizes="(min-width: 1024px) 30vw, 50vw"
-                    unoptimized={u.product.images[0].url.endsWith(".svg")}
+                    unoptimized={skipOptimization(u.product.images[0].url)}
                     className="object-cover transition-transform duration-1000 ease-editorial group-hover:scale-[1.03]"
                   />
                 )}

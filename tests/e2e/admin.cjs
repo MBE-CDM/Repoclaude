@@ -37,14 +37,14 @@ async function confirm(p, label = "Confirmer") {
   const dash = await p.textContent("main");
   check("Dashboard : 4 indicateurs", ["Chiffre d'affaires du jour", "Chiffre d'affaires du mois", "Commandes du mois", "Produits en rupture"].every((t) => dash.includes(t)));
   check("Dashboard : 5 dernières commandes", (await p.locator("main table tbody tr").count()) === 5);
-  check("Dashboard : rupture signalée", dash.includes("Doudoune Légère Sans Manches"));
+  check("Dashboard : rupture signalée", dash.includes("Pantalon Slim Ville"));
   check("Sidebar admin : Équipe et Paramètres visibles", (await p.locator("aside nav").textContent()).includes("Paramètres"));
 
   // --- Produits : recherche et filtres -----------------------------------------
   await p.goto(B + "/admin/produits?q=chino");
   check("Produits : recherche « chino »", (await p.locator("main tbody tr").count()) === 1);
   await p.goto(B + "/admin/produits?stock=rupture");
-  check("Produits : filtre rupture", (await p.textContent("main tbody")).includes("Doudoune"));
+  check("Produits : filtre rupture", (await p.textContent("main tbody")).includes("Pantalon Slim Ville"));
 
   // --- Création produit ----------------------------------------------------------
   await p.goto(B + "/admin/produits/nouveau");

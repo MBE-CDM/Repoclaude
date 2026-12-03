@@ -56,7 +56,7 @@ const VISIBLE = `p.active and p."deletedAt" is null and exists (select 1 from "P
   check("Promotions : uniquement des articles remisés", promoCount > 0 && (await p.locator("main a[href^='/produit/'] s").count()) === promoCount);
 
   await p.goto(B + "/recherche?q=lin");
-  check("Recherche « lin »", (await p.textContent("main")).includes("Robe Chemise en Lin"));
+  check("Recherche « lin »", (await p.textContent("main")).includes("Robe Chemise Ceinturée"));
   await p.goto(B + "/femme?prixMin=300&prixMax=400");
   const ranged = (await p.locator("main a[href^='/produit/'] h3 + span").evaluateAll((els) => els.map((e) => e.querySelector(".text-accent")?.textContent || e.textContent))).map(mad);
   check("Filtre prix 300–400 MAD", ranged.length > 0 && ranged.every((n) => n >= 300 && n <= 400), ranged.join(","));

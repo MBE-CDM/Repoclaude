@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { skipOptimization } from "@/lib/images";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, ImagePlus, Link2, Loader2, X } from "lucide-react";
 
@@ -110,7 +111,7 @@ export function ImageManager({
                   alt={img.alt ?? ""}
                   fill
                   sizes="160px"
-                  unoptimized={img.url.endsWith(".svg")}
+                  unoptimized={skipOptimization(img.url)}
                   className="object-cover"
                 />
               </div>

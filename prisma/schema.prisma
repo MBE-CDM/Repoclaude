@@ -181,6 +181,8 @@ model ProductImage {
   productId String
   url       String // chemin local (/uploads/...) en dev, URL S3/Cloudinary en prod
   alt       String?
+  credit    String? // photographe (crédit obligatoire pour les photos Unsplash)
+  creditUrl String?
   position  Int      @default(0)
   createdAt DateTime @default(now())
 

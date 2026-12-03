@@ -9,6 +9,7 @@ if (process.env.S3_PUBLIC_URL) {
   remotePatterns.push({ protocol: url.protocol.replace(":", ""), hostname: url.hostname });
 }
 remotePatterns.push({ protocol: "https", hostname: "res.cloudinary.com" });
+remotePatterns.push({ protocol: "https", hostname: "images.unsplash.com" });
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

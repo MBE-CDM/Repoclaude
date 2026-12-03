@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { skipOptimization } from "@/lib/images";
 import Link from "next/link";
 
 import { Price } from "@/components/shop/price";
@@ -30,7 +31,7 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
             alt={first.alt ?? product.name}
             fill
             priority={priority}
-            unoptimized={first.url.endsWith(".svg")}
+            unoptimized={skipOptimization(first.url)}
             sizes="(min-width: 1024px) 25vw, 50vw"
             className="object-cover transition-transform duration-700 ease-editorial group-hover:scale-[1.03]"
           />
@@ -39,7 +40,7 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
           <Image
             src={second.url}
             alt=""
-            unoptimized={second.url.endsWith(".svg")}
+            unoptimized={skipOptimization(second.url)}
             fill
             sizes="(min-width: 1024px) 25vw, 50vw"
             className="object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"

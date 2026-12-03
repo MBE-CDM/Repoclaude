@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { skipOptimization } from "@/lib/images";
 import Link from "next/link";
 import { Minus, Plus } from "lucide-react";
 
@@ -29,7 +30,7 @@ export function CartLine({ line, compact = false }: { line: CartLineView; compac
             alt={line.name}
             fill
             sizes="128px"
-            unoptimized={line.image.endsWith(".svg")}
+            unoptimized={skipOptimization(line.image)}
             className="object-cover"
           />
         )}

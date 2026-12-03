@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { skipOptimization } from "@/lib/images";
 import Image from "next/image";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ export type ProductViewData = {
   salePrice: number | null;
   gender: "HOMME" | "FEMME" | "UNISEXE";
   breadcrumb: string;
-  images: { url: string; alt: string | null }[];
+  images: { url: string; alt: string | null; credit?: string | null; creditUrl?: string | null }[];
   variants: { id: string; size: string; color: string; colorHex: string | null; stock: number }[];
 };
 
@@ -118,7 +119,7 @@ export function ProductView({ product, initialColor }: { product: ProductViewDat
                 fill
                 priority={i === 0}
                 sizes="(min-width: 1024px) 30vw, 100vw"
-                unoptimized={img.url.endsWith(".svg")}
+                unoptimized={skipOptimization(img.url)}
                 className="object-cover"
               />
             </div>
@@ -137,6 +138,39 @@ export function ProductView({ product, initialColor }: { product: ProductViewDat
             ))}
           </div>
         )}
+        {/* Crédits photographes (obligatoires pour les photos Unsplash) */}
+        {(() => {
+          const credits = [
+            ...new Map(images.filter((i) => i.credit).map((i) => [i.credit, i.creditUrl])).entries(),
+          ];
+          return credits.length ? (
+            <p className="mt-3 text-[0.6875rem] text-muted-foreground">
+              Photos :{" "}
+              {credits.map(([name, url], i) => (
+                <span key={name}>
+                  {i > 0 && ", "}
+                  <a
+                    href={url ?? "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2"
+                  >
+                    {name}
+                  </a>
+                </span>
+              ))}{" "}
+              sur{" "}
+              <a
+                href="https://unsplash.com/?utm_source=mbe_stylishdress&utm_medium=referral"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2"
+              >
+                Unsplash
+              </a>
+            </p>
+          ) : null;
+        })()}
       </div>
 
       {/* Informations et achat */}

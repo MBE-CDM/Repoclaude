@@ -84,6 +84,17 @@ Variables : `CMI_CLIENT_ID`, `CMI_STORE_KEY`, `CMI_TEST_MODE` (sandbox), `SITE_U
 En développement, `CMI_SIMULATOR="true"` remplace la page CMI par un simulateur local (succès / refus).
 Code isolé dans `src/features/payment/` (interface `PaymentGateway`) pour ajouter une autre passerelle.
 
+## Collection de démonstration (photos réelles)
+
+`npx prisma db seed` charge **20 articles** illustrés par **35 photos réelles** issues d'Unsplash
+(`prisma/data/collection.ts` + `prisma/data/unsplash-collection.json`). Les couleurs déclarées correspondent aux photos.
+
+- Conformément aux règles de l'API Unsplash : images affichées depuis `images.unsplash.com`, photographe crédité
+  sous chaque galerie et sur `/credits-photos`, utilisation signalée (`npx tsx scripts/track-unsplash-downloads.ts`).
+- Renouveler la sélection : `npx tsx scripts/fetch-unsplash-collection.ts` (clé `UNSPLASH_ACCESS_KEY` en local).
+- `SEED_PHOTOS=svg npx prisma db seed` : visuels SVG hors ligne.
+- ⚠ **Photos de démonstration** : à remplacer par les photos de vos propres articles avant de vendre.
+
 ## Espace client (`/compte`)
 
 Historique et suivi des commandes (Payée → Expédiée → Livrée), adresses enregistrées (adresse par défaut proposée au

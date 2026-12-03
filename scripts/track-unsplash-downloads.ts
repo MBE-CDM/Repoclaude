@@ -9,16 +9,20 @@ import path from "node:path";
 
 import { COLLECTION } from "../prisma/data/collection";
 
-const manifest = JSON.parse(fs.readFileSync(path.join(process.cwd(), "prisma", "data", "unsplash-collection.json"), "utf8")).collection;
+const manifest = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), "prisma", "data", "unsplash-collection.json"), "utf8"),
+).collection;
 const locations = new Set<string>();
-for (const p of COLLECTION) for (const ph of p.photos) {
-  const loc = manifest[ph.cat]?.[ph.index]?.downloadLocation;
-  if (loc) locations.add(loc);
-}
+for (const p of COLLECTION)
+  for (const ph of p.photos) {
+    const loc = manifest[ph.cat]?.[ph.index]?.downloadLocation;
+    if (loc) locations.add(loc);
+  }
 let ok = 0;
 for (const loc of locations) {
   const args = ["-sf", "-m", "20", "-o", "/dev/null", "-w", "%{http_code}", loc, "-H", "Accept-Version: v1"];
-  if (process.env.UNSPLASH_ACCESS_KEY) args.push("-H", `Authorization: Client-ID ${process.env.UNSPLASH_ACCESS_KEY}`);
+  if (process.env.UNSPLASH_ACCESS_KEY)
+    args.push("-H", `Authorization: Client-ID ${process.env.UNSPLASH_ACCESS_KEY}`);
   try {
     if (execFileSync("curl", args, { encoding: "utf8" }) === "200") ok++;
   } catch {

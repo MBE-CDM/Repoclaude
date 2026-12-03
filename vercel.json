@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npx prisma migrate deploy && npx tsx scripts/seed-if-empty.ts && next build",
+  "regions": ["fra1"]
+}

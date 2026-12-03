@@ -37,7 +37,8 @@ type Photo = {
 
 function api<T>(url: string): T {
   const args = ["-sfS", "-m", "30", url, "-H", "Accept-Version: v1"];
-  if (process.env.UNSPLASH_ACCESS_KEY) args.push("-H", `Authorization: Client-ID ${process.env.UNSPLASH_ACCESS_KEY}`);
+  if (process.env.UNSPLASH_ACCESS_KEY)
+    args.push("-H", `Authorization: Client-ID ${process.env.UNSPLASH_ACCESS_KEY}`);
   return JSON.parse(execFileSync("curl", args, { encoding: "utf8" })) as T;
 }
 
@@ -66,5 +67,8 @@ for (const [category, query] of Object.entries(QUERIES)) {
 }
 
 const out = path.join(process.cwd(), "prisma", "data", "unsplash-collection.json");
-fs.writeFileSync(out, JSON.stringify({ source: "Unsplash", license: "https://unsplash.com/license", collection }, null, 2));
+fs.writeFileSync(
+  out,
+  JSON.stringify({ source: "Unsplash", license: "https://unsplash.com/license", collection }, null, 2),
+);
 console.log(`✅ ${out} (${requests} requêtes API)`);

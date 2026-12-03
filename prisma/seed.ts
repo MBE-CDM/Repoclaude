@@ -119,8 +119,18 @@ function ensureImage(slug: string, category: string, color: string, hex: string,
 // Seed
 // -----------------------------------------------------------------------------
 
+/**
+ * SEED_MODE=production : uniquement le compte administrateur (email SEED_ADMIN_EMAIL,
+ * mot de passe SEED_ADMIN_PASSWORD obligatoire), le catalogue, les paramètres et les
+ * codes promo — aucun compte de démonstration à mot de passe connu, aucune commande fictive.
+ */
+const PRODUCTION = process.env.SEED_MODE === "production";
+
 async function main() {
-  console.log("🌱 Seed en cours…");
+  console.log(`🌱 Seed en cours… (${PRODUCTION ? "production" : "démonstration"})`);
+  if (PRODUCTION && (process.env.SEED_ADMIN_PASSWORD ?? "").length < 10) {
+    throw new Error("SEED_ADMIN_PASSWORD (10 caractères minimum) est obligatoire en mode production.");
+  }
   fs.mkdirSync(IMAGE_DIR, { recursive: true });
 
   // Nettoyage (ordre respectant les clés étrangères)
@@ -148,7 +158,7 @@ async function main() {
 
   await prisma.user.create({
     data: {
-      email: "admin@boutique.ma",
+      email: process.env.SEED_ADMIN_EMAIL ?? "admin@boutique.ma",
       password: adminPwd,
       firstName: "Amine",
       lastName: "Admin",
@@ -156,56 +166,59 @@ async function main() {
       phone: "+212600000001",
     },
   });
-  await prisma.user.create({
-    data: {
-      email: "manager@boutique.ma",
-      password: defaultPwd,
-      firstName: "Salma",
-      lastName: "Manager",
-      role: Role.MANAGER,
-      phone: "+212600000002",
-    },
-  });
-  await prisma.user.create({
-    data: {
-      email: "yasmine@example.com",
-      password: defaultPwd,
-      firstName: "Yasmine",
-      lastName: "Alaoui",
-      phone: "+212611223344",
-      addresses: {
-        create: {
-          label: "Maison",
-          fullName: "Yasmine Alaoui",
-          line1: "12 rue Ibn Battouta",
-          city: "Casablanca",
-          postalCode: "20250",
-          country: "MA",
-          isDefault: true,
+  // Comptes de démonstration (jamais en production)
+  if (!PRODUCTION) {
+    await prisma.user.create({
+      data: {
+        email: "manager@boutique.ma",
+        password: defaultPwd,
+        firstName: "Salma",
+        lastName: "Manager",
+        role: Role.MANAGER,
+        phone: "+212600000002",
+      },
+    });
+    await prisma.user.create({
+      data: {
+        email: "yasmine@example.com",
+        password: defaultPwd,
+        firstName: "Yasmine",
+        lastName: "Alaoui",
+        phone: "+212611223344",
+        addresses: {
+          create: {
+            label: "Maison",
+            fullName: "Yasmine Alaoui",
+            line1: "12 rue Ibn Battouta",
+            city: "Casablanca",
+            postalCode: "20250",
+            country: "MA",
+            isDefault: true,
+          },
         },
       },
-    },
-  });
-  await prisma.user.create({
-    data: {
-      email: "julien@example.com",
-      password: defaultPwd,
-      firstName: "Julien",
-      lastName: "Martin",
-      phone: "+33612345678",
-      addresses: {
-        create: {
-          label: "Domicile",
-          fullName: "Julien Martin",
-          line1: "8 avenue des Ternes",
-          city: "Paris",
-          postalCode: "75017",
-          country: "FR",
-          isDefault: true,
+    });
+    await prisma.user.create({
+      data: {
+        email: "julien@example.com",
+        password: defaultPwd,
+        firstName: "Julien",
+        lastName: "Martin",
+        phone: "+33612345678",
+        addresses: {
+          create: {
+            label: "Domicile",
+            fullName: "Julien Martin",
+            line1: "8 avenue des Ternes",
+            city: "Paris",
+            postalCode: "75017",
+            country: "FR",
+            isDefault: true,
+          },
         },
       },
-    },
-  });
+    });
+  }
 
   // --- Catégories -------------------------------------------------------------
   const categoryIds: Record<string, string> = {};
@@ -309,18 +322,19 @@ async function main() {
   });
 
   // --- Commandes de démonstration (tableau de bord, écrans commandes) -------
-  const orderCount = await seedOrders();
+  const orderCount = PRODUCTION ? 0 : await seedOrders();
 
   // Un produit entièrement en rupture, pour l'indicateur du tableau de bord
-  await prisma.productVariant.updateMany({
-    where: { product: { slug: "pantalon-slim-ville" } },
-    data: { stock: 0 },
-  });
+  if (!PRODUCTION)
+    await prisma.productVariant.updateMany({
+      where: { product: { slug: "pantalon-slim-ville" } },
+      data: { stock: 0 },
+    });
 
   if (usedPhotos.length)
     console.log(`📷 ${usedPhotos.length} photos réelles (Unsplash) rattachées aux produits.`);
   console.log(
-    `✅ Seed terminé : 4 utilisateurs, ${CATEGORIES.length} catégories, ${PRODUCTS.length} produits, ${variantCount} variantes, 2 codes promo, ${orderCount} commandes.`,
+    `✅ Seed terminé : ${await prisma.user.count()} utilisateur(s), ${CATEGORIES.length} catégories, ${PRODUCTS.length} produits, ${variantCount} variantes, 2 codes promo, ${orderCount} commandes.`,
   );
 }
 

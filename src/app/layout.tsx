@@ -19,7 +19,7 @@ const display = Cormorant_Garamond({
   display: "swap",
 });
 
-const siteName = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
+const siteName = process.env.NEXT_PUBLIC_SITE_NAME ?? "MBE StylishDress";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),

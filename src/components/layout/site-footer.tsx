@@ -1,6 +1,8 @@
 import Link from "next/link";
 
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
+import { Logo } from "@/components/brand/logo";
+
+const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "MBE StylishDress";
 
 const COLUMNS = [
   {
@@ -37,7 +39,7 @@ export function SiteFooter() {
     <footer className="border-t border-foreground/10 bg-secondary/60">
       <div className="container grid gap-12 py-16 md:grid-cols-[1.5fr_repeat(3,1fr)]">
         <div className="space-y-4">
-          <p className="font-display text-2xl uppercase tracking-[0.28em]">{SITE_NAME}</p>
+          <Logo />
           <p className="max-w-xs text-sm text-muted-foreground">
             Des vêtements du quotidien, pensés pour durer. Livraison au Maroc et à l&apos;international.
           </p>

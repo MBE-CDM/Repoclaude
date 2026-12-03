@@ -8,7 +8,7 @@ export default function Page() {
       <section>
         <h2>1. Objet</h2>
         <p>
-          Les présentes conditions régissent les ventes conclues sur le site Assil entre {COMPANY.name} (« le
+          Les présentes conditions régissent les ventes conclues sur le site MBE StylishDress entre {COMPANY.name} (« le
           Vendeur ») et toute personne effectuant un achat (« le Client »), conformément à la loi n° 31-08
           édictant des mesures de protection du consommateur. Toute commande implique leur acceptation.
         </p>
@@ -37,7 +37,7 @@ export default function Page() {
         <p>
           Le paiement s&apos;effectue par carte bancaire (cartes marocaines, Visa, Mastercard) via la
           plateforme sécurisée du CMI avec authentification 3D Secure. Les données bancaires ne transitent pas
-          par le site Assil.
+          par le site MBE StylishDress.
         </p>
       </section>
       <section>
@@ -53,7 +53,7 @@ export default function Page() {
         <h2>6. Droit de rétractation et retours</h2>
         <p>
           Conformément à la loi n° 31-08, le Client dispose d&apos;un délai de 7 jours à compter de la
-          réception pour se rétracter. Assil étend ce délai à 30 jours : voir la{" "}
+          réception pour se rétracter. MBE StylishDress étend ce délai à 30 jours : voir la{" "}
           <a href="/politique-de-retour">politique de retour</a>.
         </p>
       </section>

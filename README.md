@@ -1,4 +1,4 @@
-# Assil — Boutique de vêtements (MVP)
+# MBE StylishDress — Boutique de vêtements (MVP)
 
 Boutique en ligne de vêtements du quotidien (homme / femme) pour le Maroc et l'international.
 Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · PostgreSQL · Prisma · Auth.js · CMI.
@@ -158,7 +158,7 @@ npx prisma db seed   # les tests modifient les données : on recharge ensuite
    | `DATABASE_URL` | URL Neon |
    | `AUTH_SECRET` | `openssl rand -base64 32` |
    | `NEXT_PUBLIC_SITE_URL`, `SITE_URL` | `https://votre-domaine.ma` |
-   | `NEXT_PUBLIC_SITE_NAME` | `Assil` |
+   | `NEXT_PUBLIC_SITE_NAME` | `MBE StylishDress` |
    | `CMI_CLIENT_ID`, `CMI_STORE_KEY` | fournis par la banque |
    | `CMI_TEST_MODE` | `true` (sandbox) puis `false` en production |
    | `CMI_SIMULATOR` | `false` |

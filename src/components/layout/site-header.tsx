@@ -1,12 +1,11 @@
 import Link from "next/link";
 
+import { Logo } from "@/components/brand/logo";
 import { MobileMenu } from "@/components/layout/mobile-menu";
 import { categoryPath } from "@/features/catalog/gender-page";
 import { getCategoriesForGender } from "@/features/catalog/queries";
 import { CartButton } from "@/features/cart/mini-cart";
 import { getCurrentUser } from "@/lib/auth/guards";
-
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
 
 /**
  * En-tête éditorial : navigation texte en capitales espacées, logotype centré,
@@ -52,11 +51,9 @@ export async function SiteHeader() {
           </Link>
         </nav>
 
-        <Link
-          href="/"
-          className="whitespace-nowrap text-center font-display text-base font-normal uppercase tracking-[0.16em] sm:text-2xl sm:tracking-[0.28em] md:text-[1.75rem]"
-        >
-          {SITE_NAME}
+        <Link href="/" aria-label="MBE StylishDress — accueil" className="flex justify-center">
+          <Logo className="md:hidden" compact />
+          <Logo className="hidden md:inline-flex" />
         </Link>
 
         <nav aria-label="Compte et panier" className="flex items-center justify-end gap-5 md:gap-7">

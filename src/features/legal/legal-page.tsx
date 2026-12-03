@@ -33,7 +33,7 @@ export const COMPANY = {
   rc: "[N° RC]",
   ice: "[N° ICE]",
   if: "[N° IF]",
-  email: "contact@assil.ma",
+  email: "contact@mbestylishdress.com",
   phone: "[+212 5 XX XX XX XX]",
   director: "[Nom du directeur de la publication]",
   cndp: "[N° de déclaration / autorisation CNDP]",

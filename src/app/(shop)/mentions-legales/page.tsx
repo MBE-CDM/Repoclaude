@@ -8,7 +8,7 @@ export default function Page() {
       <section>
         <h2>Éditeur du site</h2>
         <p>
-          Le site Assil est édité par <strong>{COMPANY.name}</strong>, {COMPANY.form} au capital de{" "}
+          Le site MBE StylishDress est édité par <strong>{COMPANY.name}</strong>, {COMPANY.form} au capital de{" "}
           {COMPANY.capital}, dont le siège est situé {COMPANY.address}. RC : {COMPANY.rc} · ICE :{" "}
           {COMPANY.ice} · IF : {COMPANY.if}.
         </p>
@@ -25,7 +25,7 @@ export default function Page() {
         <h2>Paiement</h2>
         <p>
           Les paiements par carte sont traités par le Centre Monétique Interbancaire (CMI) sur sa page
-          sécurisée (3D Secure). Assil n&apos;a jamais accès aux données de votre carte bancaire.
+          sécurisée (3D Secure). MBE StylishDress n&apos;a jamais accès aux données de votre carte bancaire.
         </p>
       </section>
       <section>

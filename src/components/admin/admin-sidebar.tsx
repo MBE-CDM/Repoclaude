@@ -6,10 +6,9 @@ import { usePathname } from "next/navigation";
 import { Menu, X, ExternalLink } from "lucide-react";
 
 import { ADMIN_NAV } from "@/components/admin/admin-nav";
+import { Logo } from "@/components/brand/logo";
 import { can, type AppRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
-
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Assil";
 
 /** Barre latérale du back-office (fixe sur ordinateur, tiroir sur mobile). */
 export function AdminSidebar({ role, footer }: { role: AppRole; footer: React.ReactNode }) {
@@ -23,8 +22,8 @@ export function AdminSidebar({ role, footer }: { role: AppRole; footer: React.Re
   const nav = (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-between border-b border-background/10 px-6">
-        <Link href="/admin" className="whitespace-nowrap font-display text-base uppercase tracking-[0.18em]">
-          {SITE_NAME}
+        <Link href="/admin" aria-label="Tableau de bord">
+          <Logo tone="light" compact />
         </Link>
         <button
           type="button"
@@ -72,7 +71,7 @@ export function AdminSidebar({ role, footer }: { role: AppRole; footer: React.Re
         <button type="button" onClick={() => setOpen(true)} aria-label="Ouvrir le menu" aria-expanded={open}>
           <Menu className="size-5 stroke-[1.25]" />
         </button>
-        <span className="font-display uppercase tracking-[0.2em]">{SITE_NAME}</span>
+        <Logo compact />
       </div>
       {open && (
         <div className="fixed inset-0 z-40 bg-foreground/40 lg:hidden" onClick={() => setOpen(false)} />

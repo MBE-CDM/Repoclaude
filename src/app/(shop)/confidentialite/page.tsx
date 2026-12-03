@@ -44,7 +44,7 @@ export default function Page() {
       <section>
         <h2>Destinataires</h2>
         <p>
-          Personnel habilité d&apos;Assil, transporteur (nom, adresse, téléphone), CMI (paiement), hébergeur
+          Personnel habilité d&apos;MBE StylishDress, transporteur (nom, adresse, téléphone), CMI (paiement), hébergeur
           et service d&apos;envoi d&apos;emails, dans la stricte limite de leurs missions. Certains
           prestataires techniques peuvent être situés hors du Maroc ; ces transferts sont encadrés
           conformément à la loi 09-08.

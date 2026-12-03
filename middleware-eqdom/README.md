@@ -29,7 +29,26 @@ FPAY01 et FPAY05 ont le même pattern : seule la configuration change (file, nom
 # puis ouvrir http://localhost:8090/console/
 ```
 
-- **Liste des flux**, avec leur pattern et leur cardinalité.
+La console reprend la charte EQDOM. Les couleurs sont des tokens `--color-*` dans `console.css`, avec Montserrat et JetBrains Mono. Elle a un menu latéral et trois écrans d'exploitation :
+
+- **Tableau de bord** (`#/tableau`) :
+  - 5 indicateurs : messages traités, taux de succès, messages en DLQ, lots déposés, latence p95 ;
+  - cartographie XLoan → Middleware → systèmes, avec l'état de chacun ;
+  - alertes récentes ;
+  - flux du jour.
+- **Détail d'un flux** (`#/flux/FPAY01`) :
+  - onglets Vue d'ensemble (chaîne de traitement en 5 étapes), Contrats d'interface, Mapping (avec la table du § 7), Lots, Planification, Historique ;
+  - actions Suspendre et Clôturer le lot, chacune avec confirmation.
+
+  Les outils de test (Tester, Connecteur, Fiche d'interface, Définition YAML) sont restés dans ce même écran.
+- **Rejets / DLQ** (`#/rejets`) :
+  - filtres, tableau avec sélection, export CSV ;
+  - panneau de détail avec l'explication du catalogue d'erreurs et les données du message.
+
+Les RIB, IBAN et téléphones sont masqués. Les données que l'API ne fournit pas encore (rejeu, ignorer, audit, latence, rôle…) sont listées dans [`TODO_API.md`](TODO_API.md).
+
+Les outils de test du flux :
+
 - **Tester :**
   - L'exemple de la fiche est pré-rempli ; tu peux le modifier ou saisir librement (JSON, lot CSV, lignes SQL).
   - Les options d'exécution sont la date de traitement, la séquence, le nom de lot et la date d'arrêté.
@@ -118,7 +137,8 @@ ma.eqdom.middleware
 │   └── fiche/       DocumentFiche (lecture .docx sécurisée), ImportFiche (détection du pattern, brouillon)
 ├── connecteur/      GestionnaireConnecteurs, ConnecteurRabbitMq, ConnecteurRepertoire, ConnecteurApi, ConnecteurBatch,
 │                    StockageFlux (lot persistant, doublons, archives), DepotFichier (LOCAL / SFTP atomique)
-├── console/         ConsoleController (API), ConsoleAccueil ; static/console (interface)
+├── console/         ConsoleController (API), ConsoleAccueil ; static/console (interface : commun.js composants et formats,
+│                    ecrans.js routage et écrans d'exploitation, console.js outils de test, console.css charte)
 └── fimp01/          job de production FIMP-01 (Spring Batch, SFTP/CFT/RabbitMQ/REST) – voir docs/FIMP01-production.md
 src/main/resources/flux/   FIMP01, FPAY01, FPAY02, FPAY05, FPAY06 (.yml)
 ```

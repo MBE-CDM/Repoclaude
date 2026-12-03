@@ -1,73 +1,87 @@
 'use strict';
-const API = '/console/api';
-const LIB = { RABBITMQ_JSON: 'RabbitMQ JSON', REST_JSON: 'API REST', BATCH_CSV: 'Batch CSV (SFTP/CFT)', SQL: 'Extraction SQL' };
-const MODE = { RABBITMQ_JSON: 'asynchrone', REST_JSON: 'synchrone', BATCH_CSV: 'asynchrone', SQL: 'batch' };
-const etat = { flux: [], code: null, def: null, yaml: '', brouillon: null, onglet: 'tester', resultat: null };
+/* Détail d'un flux et outils de test (Tester, Connecteur, Fiche, YAML), import de fiche, fichiers. */
+const etat = { flux: [], code: null, def: null, yaml: '', brouillon: null, onglet: 'vue', resultat: null, cx: null, rabbit: null };
 
-const $ = (s, r = document) => r.querySelector(s);
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const puce = (t, c = '') => `<span class="puce ${esc(c || t)}">${esc(t)}</span>`;
-const lib = c => LIB[c] || c || '?';
-
-async function api(methode, chemin, corps, type = 'application/json') {
-  const opt = { method: methode, headers: {} };
-  if (corps instanceof FormData) opt.body = corps;
-  else if (corps !== undefined) { opt.headers['Content-Type'] = type; opt.body = type === 'application/json' ? JSON.stringify(corps) : corps; }
-  const r = await fetch(API + chemin, opt);
-  const t = await r.text();
-  let d = null;
-  try { d = t ? JSON.parse(t) : null; } catch { d = t; }
-  if (!r.ok) throw new Error(d?.erreur || d?.message || `HTTP ${r.status}`);
-  return d;
-}
-
-/* ---------------- Liste des flux ---------------- */
-async function chargerListe(selection) {
+/* ---------------- Détail d'un flux : chargement, en-tête, actions ---------------- */
+async function rechargerFlux(code) {
   etat.flux = await api('GET', '/flux');
-  $('#liste-flux').innerHTML = etat.flux.map(f => `
-    <div class="carte ${f.code === etat.code ? 'active' : ''}" data-code="${esc(f.code)}">
-      <div class="ligne"><span class="code">${esc(f.code)}</span>${puce(f.statut || '—')}${f.origine === 'IMPORTE_REMPLACE_LIVRE' ? puce('importé · remplace la version livrée', 'att') : f.origine === 'IMPORTE' ? puce('importé', 'cx') : ''}</div>
-      <div class="lib">${esc(f.libelle || '')}</div>
-      <div class="ligne"><span class="puce cx">${esc(lib(f.pattern?.entree))} → ${esc(lib(f.pattern?.sortie))}</span></div>
-      <div class="lib" style="margin-top:4px">${esc(f.pattern?.cardinalite || '')}</div>
-    </div>`).join('');
-  document.querySelectorAll('.carte').forEach(c => c.onclick = () => ouvrir(c.dataset.code));
-  if (selection) ouvrir(selection);
+  cache.defs = {};
+  if (!code) return;
+  etat.brouillon = null;
+  const cible = '#/flux/' + encodeURIComponent(code);
+  if (location.hash === cible) ouvrir(code); else location.hash = cible;
 }
 
 async function ouvrir(code) {
-  const d = await api('GET', '/flux/' + encodeURIComponent(code));
-  etat.code = code; etat.def = d.definition; etat.yaml = d.yaml; etat.brouillon = null; etat.resultat = null; etat.origine = d.origine;
-  document.querySelectorAll('.carte').forEach(c => c.classList.toggle('active', c.dataset.code === code));
+  const [d, cx] = await Promise.all([
+    api('GET', '/flux/' + encodeURIComponent(code)),
+    api('GET', '/connecteurs/' + encodeURIComponent(code)).catch(() => null)]);
+  etat.code = code; etat.def = d.definition; etat.yaml = d.yaml; etat.brouillon = null; etat.resultat = null; etat.origine = d.origine; etat.cx = cx;
   afficher();
 }
 
-/* ---------------- Vue d'un flux ---------------- */
+const ONGLETS = [['vue', "Vue d'ensemble"], ['contrats', "Contrats d'interface"], ['mapping', 'Mapping'], ['lots', 'Lots'], ['planification', 'Planification'], ['historique', 'Historique des versions'],
+  null, ['tester', 'Tester'], ['connecteur', 'Connecteur (test)'], ['fiche', "Fiche d'interface"], ['yaml', 'Définition YAML']];
+
 function afficher() {
-  const d = etat.def;
-  const p = d.pattern || {};
-  $('#principal').innerHTML = `
-    <div class="ligne"><h1>${esc(d.code)} – ${esc(d.libelle || '')}</h1>${puce(d.statut || '—')}${etat.brouillon ? puce('non enregistré', 'att') : ''}</div>
-    <div class="doux">${esc(d.version || '')} · fiche ${esc(d.fiche || '—')}</div>
-    ${!etat.brouillon && etat.origine === 'IMPORTE_REMPLACE_LIVRE' ? `<div class="alerte">Ce flux vient d'une fiche importée et <b>remplace la définition livrée</b> du middleware. <button class="btn" id="revenir-livre">Revenir à la version livrée</button></div>` : ''}
-    <div class="chaine" style="margin-top:12px">
-      <div class="maillon"><div class="t">CI-A · ${esc(lib(p.entree))} <span class="puce">${esc(MODE[p.entree] || '')}</span></div><div class="d">${esc(d.entree?.endpoint || '')}</div></div>
-      <div class="fleche">→</div>
-      <div class="maillon"><div class="t">Middleware · ${esc(p.cardinalite || '')}</div><div class="d">Contrôles du contrat · mapping · transcodifications · ${d.entree?.politiqueAnomalie === 'TRANSMETTRE' ? 'anomalies transmises et journalisées' : 'non-conformes rejetés'}</div></div>
-      <div class="fleche">→</div>
-      <div class="maillon"><div class="t">CI-B · ${esc(lib(p.sortie))} <span class="puce">${esc(MODE[p.sortie] || '')}</span></div><div class="d">${esc(d.sortie?.endpoint || '')}</div></div>
-    </div>
-    <div class="onglets">
-      ${['tester:Tester', 'connecteur:Connecteur', 'fiche:Fiche du flux', 'yaml:Définition YAML'].map(o => { const [k, t] = o.split(':'); return `<button data-o="${k}" class="${etat.onglet === k ? 'actif' : ''}">${t}</button>`; }).join('')}
-    </div>
-    <div id="contenu"></div>`;
-  document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => { etat.onglet = b.dataset.o; afficher(); });
-  $('#revenir-livre') && ($('#revenir-livre').onclick = async () => {
-    if (!confirm('Supprimer la version importée de ' + d.code + ' et revenir à la définition livrée ?')) return;
-    try { await api('DELETE', '/flux/' + encodeURIComponent(d.code) + '/import'); await chargerListe(d.code); } catch (e) { alert(e.message); }
-  });
+  const d = etat.def, cx = etat.brouillon ? null : etat.cx;
+  const lot = cx?.lotEnCours;
   arreterRafraichissement();
-  ({ tester: ongletTester, connecteur: ongletConnecteur, fiche: ongletFiche, yaml: ongletYaml })[etat.onglet]();
+  $('#principal').innerHTML = `
+    ${entetePage(`${esc(d.code)} · ${esc(d.libelle || '')}`,
+      `<span class="ligne">${etat.brouillon ? pastille('Brouillon non enregistré', 'att') : pastilleFlux(cx)}${etiquette('contrat ' + (d.version || '—'))}<span class="doux">statut de la fiche : ${esc(d.statut || '—')}</span></span>
+       <div style="margin-top:8px;max-width:820px">${esc(d.pattern?.description || '')}</div>`,
+      `${cx?.etat === 'DEMARRE' ? '<button class="btn" id="act-suspendre">Suspendre le flux</button>' : cx?.etat === 'ARRETE' ? '<button class="btn" id="act-reprendre">Reprendre le flux</button>' : ''}
+       <button class="btn" id="act-fiche">Fiche d'interface</button>
+       ${lot ? `<button class="btn principal" id="act-cloturer" ${lot.lignes ? '' : 'disabled title="Le lot en cours est vide"'}>Clôturer le lot maintenant</button>` : ''}`,
+      `<a href="#/tableau">Tableau de bord</a> › <a href="#/flux">Flux &amp; contrats</a> › <span aria-current="page">${esc(d.code)}</span>`)}
+    ${!etat.brouillon && etat.origine === 'IMPORTE_REMPLACE_LIVRE' ? `<div class="alerte">Ce flux vient d'une fiche importée et <b>remplace la définition livrée</b> du middleware. <button class="btn petit" id="revenir-livre">Revenir à la version livrée</button></div>` : ''}
+    <div class="onglets" role="tablist" aria-label="Sections du flux">
+      ${ONGLETS.map(o => o ? `<button role="tab" aria-selected="${etat.onglet === o[0]}" data-o="${o[0]}" class="${etat.onglet === o[0] ? 'actif' : ''}">${o[1]}</button>` : '<span class="sep" aria-hidden="true"></span>').join('')}
+    </div>
+    <div id="contenu" role="tabpanel"></div>`;
+  $$('.onglets button').forEach(b => b.onclick = () => changerOnglet(b.dataset.o));
+  $('#act-fiche').onclick = () => changerOnglet('fiche');
+  $('#act-suspendre') && ($('#act-suspendre').onclick = () => actionFlux('/arreter', { titre: `Suspendre ${d.code} ?`, message: 'Le listener est arrêté : les nouveaux messages restent dans la file et le lot en cours est conservé.', libelle: 'Suspendre le flux', destructif: true }));
+  $('#act-reprendre') && ($('#act-reprendre').onclick = () => actionFlux('/demarrer', { titre: `Reprendre ${d.code} ?`, message: 'Le listener redémarre et consomme les messages en attente.', libelle: 'Reprendre le flux' }));
+  $('#act-cloturer') && ($('#act-cloturer').onclick = () => actionFlux('/cloturer', { titre: `Clôturer le lot ${d.code} maintenant ?`, message: `Le lot en cours (<b>${nombre(lot.lignes)}</b> ligne(s), montant <b>${montant(lot.somme)}</b>) est clôturé avant le cut-off et déposé sur <span class="mono">${esc(lot.depot)}</span>.`, libelle: 'Clôturer et déposer' }));
+  $('#revenir-livre') && ($('#revenir-livre').onclick = async () => {
+    if (!(await confirmer({ titre: 'Revenir à la version livrée ?', message: `La version importée de ${esc(d.code)} est supprimée ; la définition livrée est rechargée.`, libelle: 'Revenir à la version livrée', destructif: true }))) return;
+    try { await api('DELETE', '/flux/' + encodeURIComponent(d.code) + '/import'); await rechargerFlux(d.code); } catch (e) { notifier(e.message, 'ko'); }
+  });
+  ({ vue: ongletVue, contrats: ongletContrats, mapping: ongletMapping, lots: ongletLots, planification: ongletPlanification, historique: ongletHistorique,
+     tester: ongletTester, connecteur: ongletConnecteur, fiche: ongletFiche, yaml: ongletYaml }[etat.onglet] || ongletVue)();
+  if (!etat.brouillon && ['vue', 'lots', 'contrats'].includes(etat.onglet)) minuterie = setInterval(rafraichirFlux, 5000);
+}
+
+function changerOnglet(o) {
+  etat.onglet = o;
+  if (!etat.brouillon && etat.code) history.replaceState(null, '', '#/flux/' + encodeURIComponent(etat.code) + '/' + o);
+  afficher();
+}
+
+async function rafraichirFlux() {
+  const cx = await api('GET', '/connecteurs/' + encodeURIComponent(etat.code)).catch(() => null);
+  if (etat.brouillon || !$('#contenu') || document.querySelector('dialog[open]')) return;
+  if (JSON.stringify(cx) !== JSON.stringify(etat.cx)) { etat.cx = cx; afficher(); }
+}
+
+/* Actions sensibles : confirmation, appel de l'API existante, puis rafraîchissement. */
+async function actionFlux(chemin, conf) {
+  if (!(await confirmer({ ...conf, mention: 'L’action est tracée dans le journal du connecteur.' }))) return;
+  try { await api('POST', '/connecteurs/' + encodeURIComponent(etat.code) + chemin); notifier(conf.libelle + ' : effectué.'); }
+  catch (e) { notifier(e.message, 'ko'); }
+  etat.cx = await api('GET', '/connecteurs/' + encodeURIComponent(etat.code)).catch(() => etat.cx);
+  afficher();
+}
+
+async function etatRabbit() {
+  try {
+    const r = await api('GET', '/rabbitmq');
+    etat.rabbit = r;
+    $('#etat-rabbit').innerHTML = r.connecte ? pastille('RabbitMQ connecté', 'ok') : pastille('RabbitMQ injoignable', 'ko');
+    $('#etat-rabbit').title = (r.adresse || '') + (r.erreur ? ' – ' + r.erreur : '') + (r.files ? '\nFiles créées : ' + r.files.join(', ') : '');
+  } catch { etat.rabbit = null; $('#etat-rabbit').innerHTML = pastille('Connecteurs désactivés', 'info'); }
 }
 
 /* ---------------- Onglet Tester ---------------- */
@@ -116,7 +130,7 @@ function ongletTester() {
     const b = $('#publier-rmq'); b.disabled = true;
     try {
       const r = await api('POST', '/connecteurs/' + encodeURIComponent(etat.code) + '/injecter', $('#entree').value, 'text/plain');
-      $('#retour-rmq').innerHTML = `<div class="alerte" style="background:var(--ok-fond);color:var(--ok)">${esc(r.resultat)}</div>`;
+      $('#retour-rmq').innerHTML = `<div class="alerte ok">${esc(r.resultat)}</div>`;
     } catch (e) { $('#retour-rmq').innerHTML = `<div class="alerte ko">${esc(e.message)}</div>`; }
     finally { b.disabled = false; etatRabbit(); }
   });
@@ -201,17 +215,12 @@ function telecharger(nom, contenu) {
 }
 
 async function ouvrirFichiers(selection) {
-  arreterRafraichissement();
-  etat.code = null;
-  document.querySelectorAll('.carte').forEach(c => c.classList.remove('active'));
   const d = await api('GET', '/fichiers');
   const LIBE = { hub: 'Déposés par le middleware (SFTP du Hub, simulé)', middleware: 'Reçus par le middleware (SFTP du middleware : lots entrants, comptes rendus)' };
-  $('#principal').innerHTML = `
-    <h1>Fichiers</h1>
-    <div class="doux">Dépôts locaux du poste. Cliquez un fichier pour le modifier, puis « Enregistrer ».</div>
-    <div class="deux" style="margin-top:14px">
+  $('#zone-fichiers').innerHTML = `
+    <div class="deux">
       <div>${Object.entries(d).map(([e, v]) => `<div class="panneau"><h2 style="margin-top:0">${esc(LIBE[e])}</h2><div class="doux" style="margin-bottom:6px"><code>${esc(v.racine)}</code></div>
-        ${v.fichiers.length ? `<table>${v.fichiers.map(f => `<tr><td><a href="#" data-e="${e}" data-c="${esc(f.chemin)}">${esc(f.chemin)}</a></td><td class="doux">${f.taille} o</td><td class="doux">${esc(new Date(f.modifie).toLocaleString('fr-FR'))}</td></tr>`).join('')}</table>` : '<div class="doux">Aucun fichier.</div>'}</div>`).join('')}
+        ${v.fichiers.length ? `<table>${v.fichiers.map(f => `<tr><td><a href="#" data-e="${e}" data-c="${esc(f.chemin)}">${esc(f.chemin)}</a></td><td class="doux">${f.taille} o</td><td class="doux">${dateFr(f.modifie)}</td></tr>`).join('')}</table>` : '<div class="doux">Aucun fichier.</div>'}</div>`).join('')}
       </div>
       <div class="panneau" id="editeur">
         <h2 style="margin-top:0">Éditeur</h2>
@@ -308,7 +317,7 @@ async function enregistrer() {
     const existant = etat.flux.find(f => f.code === code);
     if (existant && etat.brouillon && !confirm(`Un flux ${code} existe déjà (${existant.statut}${existant.origine === 'LIVRE' ? ', version livrée' : ''}).\nL'enregistrer le remplacera.\n\nContinuer ?`)) return;
     const r = await api('POST', '/flux', yaml, 'text/plain');
-    await chargerListe(r.code);
+    await rechargerFlux(r.code);
   } catch (e) { const m = $('#msg-yaml'); if (m) { m.className = 'ko-txt'; m.textContent = e.message; } else alert(e.message); }
 }
 
@@ -317,7 +326,7 @@ $('#fichier-fiche').onchange = async ev => {
   const f = ev.target.files[0];
   if (!f) return;
   const fd = new FormData(); fd.append('fiche', f);
-  $('#principal').innerHTML = '<div class="vide">Analyse de la fiche…</div>';
+  $('#principal').innerHTML = '<div class="vide">Analyse de la fiche…</div>'; arreterRafraichissement();
   try {
     const r = await api('POST', '/fiches/importer', fd);
     etat.code = r.definition.code; etat.def = r.definition; etat.yaml = r.yaml; etat.brouillon = true; etat.resultat = null; etat.onglet = 'fiche';
@@ -345,25 +354,11 @@ $('#fichier-fiche').onchange = async ev => {
   } finally { ev.target.value = ''; }
 };
 
-$('#btn-fichiers').onclick = () => ouvrirFichiers();
-async function etatRabbit() {
-  try {
-    const r = await api('GET', '/rabbitmq');
-    $('#etat-rabbit').innerHTML = r.connecte ? puce('RabbitMQ connecté', 'ok') : puce('RabbitMQ injoignable', 'ko');
-    $('#etat-rabbit').title = (r.adresse || '') + (r.erreur ? ' – ' + r.erreur : '') + (r.files ? '\nFiles créées : ' + r.files.join(', ') : '');
-  } catch { $('#etat-rabbit').innerHTML = ''; }
-}
-etatRabbit(); setInterval(etatRabbit, 15000);
-api('GET', '/version').then(v => { if (v.compileLe) $('#version').textContent = '· version du ' + new Date(v.compileLe).toLocaleString('fr-FR'); }).catch(() => {});
-chargerListe().then(() => { if (etat.flux.length) ouvrir(etat.flux[0].code); })
-  .catch(e => { $('#principal').innerHTML = `<div class="alerte ko">Console indisponible : ${esc(e.message)}</div>`; });
-
 /* ---------------- Connecteurs (listener par flux) ---------------- */
 let minuterie = null;
 function arreterRafraichissement() { if (minuterie) clearInterval(minuterie); minuterie = null; }
 const ETATS = { DEMARRE: 'ok', ARRETE: 'att', ERREUR: 'ko', NON_PILOTABLE: '' };
 const LIBC = { recus: 'reçus', acceptes: 'acceptés', rejetes: 'rejetés', doublons: 'doublons', erreursTechniques: 'erreurs techniques', lotsDeposes: 'fichiers déposés', echecsDepot: 'échecs de dépôt' };
-const heure = t => t ? new Date(t).toLocaleString('fr-FR') : '—';
 
 function ongletConnecteur() {
   $('#contenu').innerHTML = '<div id="cx">Chargement…</div>';
@@ -425,7 +420,7 @@ function dessinerConnecteur(c) {
     </div>
     <div class="panneau"><h2 style="margin-top:0">Journal</h2>
       <div class="defile"><table><tr><th>Heure</th><th>Type</th><th>Statut</th><th>Identifiant</th><th>Code</th><th>Détail</th></tr>
-      ${c.journal.map(e => `<tr><td class="doux">${esc(new Date(e.horodatage).toLocaleTimeString('fr-FR'))}</td><td>${esc(e.type)}</td><td>${puce(e.statut, e.statut === 'DEPOSE' || e.statut === 'DEMARRE' ? 'ok' : e.statut === 'ERREUR' || e.statut === 'IGNORE' ? 'ko' : e.statut)}</td><td>${esc(e.identifiant || '')}</td><td>${esc(e.code || '')}</td><td>${esc(e.message || '')}</td></tr>`).join('')}</table></div>
+      ${c.journal.map(e => `<tr><td class="doux">${dateFr(e.horodatage)}</td><td>${esc(e.type)}</td><td>${puce(e.statut, e.statut === 'DEPOSE' || e.statut === 'DEMARRE' ? 'ok' : e.statut === 'ERREUR' || e.statut === 'IGNORE' ? 'ko' : e.statut)}</td><td>${esc(e.identifiant || '')}</td><td>${esc(e.code || '')}</td><td>${esc(e.message || '')}</td></tr>`).join('')}</table></div>
     </div>`;
   const t = $('#cx-entree'); if (t) t.value = saisie ?? exempleInjection(c);
   const act = async (chemin, apres) => { try { const r = await api('POST', '/connecteurs/' + encodeURIComponent(c.code) + chemin); if (apres) apres(r); rafraichirConnecteur(); } catch (e) { alert(e.message); rafraichirConnecteur(); } };
@@ -448,7 +443,7 @@ function dessinerConnecteur(c) {
     try {
       const r = await api('POST', '/connecteurs/' + encodeURIComponent(c.code) + '/injecter' + (nom ? '?nom=' + encodeURIComponent(nom) : ''), $('#cx-entree').value, 'text/plain');
       dessinerConnecteur(r.connecteur);
-      $('#cx-retour').innerHTML = `<div class="alerte" style="background:var(--ok-fond);color:var(--ok)">${esc(r.resultat)}</div>` + (r.reponse ? `<pre>${esc(r.reponse)}</pre>` : '') + (c.typeListener === 'Listener RabbitMQ' ? '<div class="doux">Les messages sont consommés de façon asynchrone : les compteurs se mettent à jour automatiquement.</div>' : '');
+      $('#cx-retour').innerHTML = `<div class="alerte ok">${esc(r.resultat)}</div>` + (r.reponse ? `<pre>${esc(r.reponse)}</pre>` : '') + (c.typeListener === 'Listener RabbitMQ' ? '<div class="doux">Les messages sont consommés de façon asynchrone : les compteurs se mettent à jour automatiquement.</div>' : '');
     } catch (e) { $('#cx-retour').innerHTML = `<div class="alerte ko">${esc(e.message)}</div>`; }
   });
 }

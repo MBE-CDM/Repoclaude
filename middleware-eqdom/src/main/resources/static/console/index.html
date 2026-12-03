@@ -3,31 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Console des flux</title>
+  <title>Middleware EQDOM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Montserrat:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="console.css">
 </head>
 <body>
-  <header class="barre">
-    <div class="titre">Middleware EQDOM <span class="sous">· console de test des flux</span> <span class="sous" id="version" style="font-size:12px"></span></div>
-    <div class="actions">
-      <span class="info">Onglet Tester : cibles simulées · Onglet Connecteur : listener réel (RabbitMQ, répertoire, API)</span>
-      <span id="etat-rabbit" style="cursor:help"></span>
-      <button class="btn" id="btn-fichiers">Fichiers</button>
-      <label class="btn primaire">Importer une fiche (.docx)
-        <input type="file" id="fichier-fiche" accept=".docx" hidden>
-      </label>
-    </div>
-  </header>
-  <div class="page">
-    <aside class="liste">
-      <div class="liste-titre">Flux</div>
-      <div id="liste-flux"></div>
-      <div class="aide">Un flux = une fiche unitaire. Ajoutez une fiche avec « Importer » : le pattern est détecté à partir des contrats d'interface CI-A / CI-B.</div>
-    </aside>
-    <main id="principal">
-      <div class="vide">Choisissez un flux à gauche, ou importez une nouvelle fiche.</div>
+  <div class="app">
+    <nav class="menu" aria-label="Navigation principale">
+      <a class="logo" href="#/tableau"><span class="logo-mw" aria-hidden="true">MW</span><span><b>Middleware EQDOM</b><small>Console d'échanges</small></span></a>
+      <ul>
+        <li><a class="item" href="#/tableau" data-route="tableau">Tableau de bord</a></li>
+        <li><a class="item" href="#/flux" data-route="flux">Flux &amp; contrats</a></li>
+        <li><a class="item" href="#/messages" data-route="messages">Messages &amp; lots</a></li>
+        <li><a class="item" href="#/rejets" data-route="rejets">Rejets / DLQ <span class="badge" id="badge-rejets" hidden></span></a></li>
+        <li><a class="item" href="#/systemes" data-route="systemes">Systèmes &amp; connecteurs</a></li>
+        <li><a class="item" href="#/transcos" data-route="transcos">Transcodifications</a></li>
+        <li><a class="item" href="#/planification" data-route="planification">Planification</a></li>
+        <li><a class="item" href="#/audit" data-route="audit">Journal d'audit</a></li>
+        <li><a class="item" href="#/parametres" data-route="parametres">Paramètres</a></li>
+      </ul>
+      <div class="pied-menu">
+        <span class="env" id="env" title="Environnement non communiqué par l'API : voir TODO_API.md">POSTE LOCAL</span>
+        <div class="utilisateur"><b>Exploitant</b><small>Console sans authentification · rôle non géré</small></div>
+        <div id="etat-rabbit"></div>
+        <small id="version"></small>
+      </div>
+    </nav>
+    <main id="principal" tabindex="-1">
+      <div class="vide">Chargement…</div>
     </main>
   </div>
+  <dialog id="dialogue"></dialog>
+  <div id="notif" role="status" aria-live="polite"></div>
+  <input type="file" id="fichier-fiche" accept=".docx" hidden>
+  <script src="commun.js"></script>
   <script src="console.js"></script>
+  <script src="ecrans.js"></script>
 </body>
 </html>

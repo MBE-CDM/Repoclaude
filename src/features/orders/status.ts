@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus, PaymentMethod } from "@prisma/client";
 
 /** Libellés, couleurs de badge et transitions autorisées des statuts de commande. */
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
@@ -38,3 +38,26 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 
 /** Statuts comptés dans le chiffre d'affaires. */
 export const REVENUE_STATUSES: OrderStatus[] = ["PAYEE", "EXPEDIEE", "LIVREE"];
+
+/**
+ * Paiement à la livraison : la commande est confirmée « En attente » (non payée),
+ * expédiée, puis payée en espèces à la livraison (passage à « Livrée »).
+ * Un colis refusé à la porte peut être annulé (remise en stock).
+ */
+export const COD_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  EN_ATTENTE: ["EXPEDIEE", "ANNULEE"],
+  PAYEE: ["EXPEDIEE", "ANNULEE", "REMBOURSEE"],
+  EXPEDIEE: ["LIVREE", "ANNULEE"],
+  LIVREE: ["REMBOURSEE"],
+  ANNULEE: [],
+  REMBOURSEE: [],
+};
+
+export function transitionsFor(status: OrderStatus, method: PaymentMethod): OrderStatus[] {
+  return (method === "LIVRAISON" ? COD_TRANSITIONS : ORDER_TRANSITIONS)[status];
+}
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  CARTE: "Carte bancaire (CMI)",
+  LIVRAISON: "Paiement à la livraison",
+};

@@ -54,7 +54,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   };
 
   return (
-    <div className="container pb-32 pt-6 lg:pb-16 lg:pt-10">
+    <div className="container pb-16 pt-4 lg:pt-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -96,7 +96,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
       {related.length > 0 && (
         <section className="mt-24 space-y-8" aria-labelledby="related-title">
-          <h2 id="related-title" className="display text-4xl">
+          <h2 id="related-title" className="text-2xl font-normal md:text-3xl">
             Vous aimerez aussi
           </h2>
           <div className="grid grid-cols-2 gap-x-3 gap-y-10 md:gap-x-5 lg:grid-cols-4">

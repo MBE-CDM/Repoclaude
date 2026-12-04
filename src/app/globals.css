@@ -22,7 +22,7 @@
     --secondary-foreground: 30 11% 7%;
     --muted: 38 31% 87%;
     --muted-foreground: 32 12% 40%; /* Taupe      #726658 — texte secondaire */
-    --accent: 10 55% 36%; /* Brique     #8E3B2A — promos uniquement */
+    --accent: 55 29% 35%; /* Olive      #747040 — couleur du logo (promotions, détails) */
     --accent-foreground: 40 45% 97%;
     --stone: 36 24% 64%; /* Pierre     #B5A58C — beige profond */
     --destructive: 0 62% 40%;
@@ -46,6 +46,11 @@
   body {
     @apply bg-background font-sans font-light text-foreground antialiased;
     font-feature-settings: "kern", "liga";
+  }
+  /* Titres de page et de section : serif fine éditoriale (Cormorant) */
+  h1,
+  h2 {
+    @apply font-display font-light;
   }
   ::selection {
     @apply bg-foreground text-background;

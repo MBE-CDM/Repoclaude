@@ -18,7 +18,7 @@ export default async function FailurePage({ searchParams }: { searchParams: { n?
   return (
     <div className="container max-w-xl space-y-8 py-16 text-center md:py-24">
       <p className="eyebrow text-accent">Paiement non abouti</p>
-      <h1 className="display text-5xl md:text-6xl">Le paiement n&apos;a pas été validé</h1>
+      <h1 className="text-3xl font-normal md:text-[2.5rem]">Le paiement n&apos;a pas été validé</h1>
       <p className="text-sm text-muted-foreground">
         {canRetry
           ? `Votre banque a refusé ou interrompu le paiement de ${formatPrice(order.total)}. Aucun montant n'a été débité. Vous pouvez réessayer, éventuellement avec une autre carte.`

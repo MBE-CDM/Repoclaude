@@ -1,14 +1,14 @@
 "use client";
 
 import * as React from "react";
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus, PaymentMethod } from "@prisma/client";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { saveOrderNoteAction, updateOrderStatusAction } from "@/features/orders/actions";
-import { ORDER_STATUS_LABEL, ORDER_TRANSITIONS } from "@/features/orders/status";
+import { ORDER_STATUS_LABEL, transitionsFor } from "@/features/orders/status";
 import { notify } from "@/lib/notify";
 
 const DESTRUCTIVE: OrderStatus[] = ["ANNULEE", "REMBOURSEE"];
@@ -18,14 +18,16 @@ export function OrderStatusControl({
   orderId,
   status,
   note,
+  method,
 }: {
   orderId: string;
   status: OrderStatus;
   note: string;
+  method: PaymentMethod;
 }) {
   const [value, setValue] = React.useState(note);
   const [saving, start] = React.useTransition();
-  const next = ORDER_TRANSITIONS[status];
+  const next = transitionsFor(status, method);
 
   return (
     <div className="space-y-6">
@@ -40,7 +42,9 @@ export function OrderStatusControl({
                   ? "Les articles seront remis en stock s'ils avaient été décomptés. Cette action est définitive."
                   : s === "PAYEE"
                     ? "À utiliser pour un paiement reçu hors ligne. Le stock sera décompté."
-                    : undefined
+                    : s === "LIVREE" && method === "LIVRAISON"
+                      ? "Confirme la remise du colis et l'encaissement du paiement en espèces."
+                      : undefined
               }
               confirmLabel="Confirmer"
               destructive={DESTRUCTIVE.includes(s)}

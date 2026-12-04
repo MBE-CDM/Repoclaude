@@ -100,7 +100,13 @@ export async function getOrCreateCart(): Promise<{ id: string }> {
 /** Construit la vue du panier (prix et stock actuels, totaux recalculés). */
 export async function toCartView(cart: CartWithItems | null): Promise<CartView> {
   const settings = await getSettings();
-  if (!cart) return { ...EMPTY_CART, freeShippingThreshold: settings.freeShippingThreshold };
+  if (!cart) {
+    return {
+      ...EMPTY_CART,
+      freeShippingThreshold: settings.freeShippingThreshold,
+      freeShippingMinItems: settings.freeShippingMinItems,
+    };
+  }
 
   const lines = cart.items.map((item) => {
     const { variant } = item;
@@ -143,6 +149,7 @@ export async function toCartView(cart: CartWithItems | null): Promise<CartView> 
     promoCode: cart.promotion?.code ?? null,
     ...totals,
     freeShippingThreshold: settings.freeShippingThreshold,
+    freeShippingMinItems: settings.freeShippingMinItems,
   };
 }
 

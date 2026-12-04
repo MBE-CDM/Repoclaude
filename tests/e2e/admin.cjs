@@ -37,14 +37,14 @@ async function confirm(p, label = "Confirmer") {
   const dash = await p.textContent("main");
   check("Dashboard : 4 indicateurs", ["Chiffre d'affaires du jour", "Chiffre d'affaires du mois", "Commandes du mois", "Produits en rupture"].every((t) => dash.includes(t)));
   check("Dashboard : 5 dernières commandes", (await p.locator("main table tbody tr").count()) === 5);
-  check("Dashboard : rupture signalée", dash.includes("Pantalon Slim Ville"));
+  check("Dashboard : rupture signalée", dash.includes("Short cargo"));
   check("Sidebar admin : Équipe et Paramètres visibles", (await p.locator("aside nav").textContent()).includes("Paramètres"));
 
   // --- Produits : recherche et filtres -----------------------------------------
   await p.goto(B + "/admin/produits?q=chino");
-  check("Produits : recherche « chino »", (await p.locator("main tbody tr").count()) === 1);
+  check("Produits : recherche « chino »", (await p.locator("main tbody tr").count()) === 2);
   await p.goto(B + "/admin/produits?stock=rupture");
-  check("Produits : filtre rupture", (await p.textContent("main tbody")).includes("Pantalon Slim Ville"));
+  check("Produits : filtre rupture", (await p.textContent("main tbody")).includes("Short cargo"));
 
   // --- Création produit ----------------------------------------------------------
   await p.goto(B + "/admin/produits/nouveau");
@@ -53,7 +53,7 @@ async function confirm(p, label = "Confirmer") {
   await p.fill("#description", "Cardigan en maille douce, créé par le test automatique.");
   await p.fill("input[name=price]", "299");
   await p.fill("input[name=salePrice]", "349");
-  await p.selectOption("#categoryId", { label: "Femme · Tops" });
+  await p.selectOption("#categoryId", { label: "Homme · Pulls" });
   await p.getByRole("button", { name: "Créer le produit" }).click();
   check("Validation : prix promo > prix refusé", await p.getByText("Le prix promo doit être inférieur au prix.").first().waitFor({ timeout: 10000 }).then(() => true, () => false));
   check("Validation : variante obligatoire", await p.getByText("Ajoutez au moins une variante").first().isVisible());
@@ -110,7 +110,7 @@ async function confirm(p, label = "Confirmer") {
   await p.getByRole("dialog").locator("select[name=gender]").selectOption("UNISEXE");
   await p.getByRole("dialog").getByRole("button", { name: "Créer la catégorie" }).click();
   check("Catégorie créée", await toast(p, "Catégorie créée."));
-  await p.getByRole("button", { name: "Supprimer T-shirts" }).click();
+  await p.getByRole("button", { name: "Supprimer Tee-shirts" }).click();
   await confirm(p, "Supprimer");
   check("Catégorie avec produits : suppression refusée", await toast(p, "produit(s) utilisent cette catégorie"));
   await p.getByRole("button", { name: "Supprimer Accessoires" }).click();

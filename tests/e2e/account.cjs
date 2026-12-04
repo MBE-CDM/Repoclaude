@@ -53,10 +53,10 @@ const toast = (p, t) => p.locator("[data-sonner-toast]").filter({ hasText: t }).
     check(`Page ${path}`, r.status() === 200 && (await p.locator("h1").count()) === 1);
   }
   const sitemap = await (await p.request.get(B + "/sitemap.xml")).text();
-  check("sitemap.xml : produits et catégories", sitemap.includes("/produit/") && sitemap.includes("/femme/robes"));
+  check("sitemap.xml : produits et catégories", sitemap.includes("/produit/") && sitemap.includes("/homme/pulls"));
   check("robots.txt : back-office exclu", (await (await p.request.get(B + "/robots.txt")).text()).includes("Disallow: /admin"));
   await p.goto(B + "/");
-  check("Nom « MBE StylishDress » dans l'en-tête et le titre", (await p.title()).includes("MBE StylishDress") && (await p.locator("header").textContent()).includes("MBE StylishDress"));
+  check("Nom « MBE StylishDress » dans l'en-tête et le titre", (await p.title()).includes("MBE StylishDress") && (await p.locator("header img[alt='MBE StylishDress']").count()) >= 1);
   await b.close();
   console.log(`\n${pass} OK, ${fail} échec(s)`);
   process.exit(fail ? 1 : 0);

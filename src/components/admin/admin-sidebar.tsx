@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, X, ExternalLink } from "lucide-react";
 
 import { ADMIN_NAV } from "@/components/admin/admin-nav";
-import { Logo } from "@/components/brand/logo";
+import { Logo, LogoMonogram } from "@/components/brand/logo";
 import { can, type AppRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +23,10 @@ export function AdminSidebar({ role, footer }: { role: AppRole; footer: React.Re
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-between border-b border-background/10 px-6">
         <Link href="/admin" aria-label="Tableau de bord">
-          <Logo tone="light" compact />
+          <span className="flex items-center gap-3">
+            <LogoMonogram light className="w-12" />
+            <span className="eyebrow text-background/60">Back-office</span>
+          </span>
         </Link>
         <button
           type="button"

@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { sizeLabel } from "@/lib/sizes";
 import { skipOptimization } from "@/lib/images";
 import Image from "next/image";
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { Banknote, CreditCard, Gift, Lock } from "lucide-react";
 import { toast } from "sonner";
 
 import { FormField } from "@/components/forms/form-field";
@@ -29,11 +30,15 @@ export type CheckoutDefaults = {
   postalCode: string;
   country: string;
   loggedIn: boolean;
+  cashOnDelivery: boolean;
 };
 
-/** Page de commande unique : coordonnées, livraison, récapitulatif, « Payer X MAD ». */
+/** Page de commande unique : coordonnées, livraison, paiement, récapitulatif. */
 export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
   const { cart } = useCart();
+  const [method, setMethod] = React.useState<"CARTE" | "LIVRAISON">(
+    defaults.cashOnDelivery ? "LIVRAISON" : "CARTE",
+  );
   const [errors, setErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [message, setMessage] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
@@ -56,6 +61,8 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
         country: get("country") as never,
         saveAddress: fd.get("saveAddress") === "on",
         acceptTerms: (fd.get("acceptTerms") === "on") as true,
+        paymentMethod: method,
+        giftPackaging: fd.get("giftPackaging") === "on",
       });
       setErrors(result.fieldErrors ?? {});
       if (!result.ok || !result.data) {
@@ -66,7 +73,9 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      redirectToGateway(result.data); // le bouton reste en chargement pendant la redirection
+      // le bouton reste en chargement pendant la redirection
+      if (result.data.kind === "gateway") redirectToGateway(result.data.form);
+      else window.location.assign(result.data.url); // rechargement complet : panier vidé partout
     } catch {
       toast.error("Connexion interrompue. Réessayez.");
       setSubmitting(false);
@@ -180,13 +189,68 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
             />
           )}
         </section>
+
+        <section className="space-y-4">
+          <h2 className="eyebrow">3. Paiement</h2>
+          <div className="grid gap-3" role="radiogroup" aria-label="Mode de paiement">
+            {[
+              ...(defaults.cashOnDelivery
+                ? [
+                    {
+                      value: "LIVRAISON" as const,
+                      icon: Banknote,
+                      title: "Paiement à la livraison",
+                      hint: "Vous payez en espèces au livreur, à la réception.",
+                    },
+                  ]
+                : []),
+              {
+                value: "CARTE" as const,
+                icon: CreditCard,
+                title: "Carte bancaire",
+                hint: "Visa, Mastercard, cartes marocaines — paiement sécurisé 3D Secure (CMI).",
+              },
+            ].map((m) => (
+              <label
+                key={m.value}
+                className={`flex cursor-pointer items-start gap-3 border p-4 transition-colors ${
+                  method === m.value ? "border-foreground" : "border-foreground/20 hover:border-foreground/50"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value={m.value}
+                  checked={method === m.value}
+                  onChange={() => setMethod(m.value)}
+                  className="mt-1 accent-foreground"
+                />
+                <m.icon className="mt-0.5 size-5 shrink-0 stroke-[1.25]" aria-hidden />
+                <span>
+                  <span className="block text-[0.9375rem]">{m.title}</span>
+                  <span className="block text-xs text-muted-foreground">{m.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <label className="flex cursor-pointer items-start gap-3 border border-foreground/20 p-4">
+            <input type="checkbox" name="giftPackaging" className="checkbox mt-1" />
+            <Gift className="mt-0.5 size-5 shrink-0 stroke-[1.25]" aria-hidden />
+            <span>
+              <span className="block text-[0.9375rem]">Packaging spécial (offert)</span>
+              <span className="block text-xs text-muted-foreground">
+                Emballage soigné, sans prix visible — idéal pour offrir.
+              </span>
+            </span>
+          </label>
+        </section>
       </div>
 
       <aside
         className="space-y-6 bg-card p-6 md:p-8 lg:sticky lg:top-28 lg:self-start"
         aria-label="Récapitulatif"
       >
-        <h2 className="eyebrow">3. Récapitulatif</h2>
+        <h2 className="eyebrow">4. Récapitulatif</h2>
         <ul className="space-y-4">
           {cart.lines
             .filter((l) => l.available)
@@ -205,9 +269,9 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate uppercase tracking-[0.06em]">{l.name}</p>
+                  <p className="truncate">{l.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {l.color} · {l.size} · x{l.quantity}
+                    {l.color} · {sizeLabel(l.size)} · x{l.quantity}
                   </p>
                 </div>
                 <span className="tabular-nums">{formatPrice(l.unitPrice * l.quantity)}</span>
@@ -233,7 +297,7 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
           </div>
           <div className="flex items-baseline justify-between border-t border-foreground/15 pt-3">
             <span className="eyebrow">Total TTC</span>
-            <span className="font-display text-3xl">{formatPrice(cart.total)}</span>
+            <span className="text-2xl font-semibold tabular-nums">{formatPrice(cart.total)}</span>
           </div>
           <p className="text-right text-xs text-muted-foreground">
             dont TVA 20 % : {formatPrice(vatFromTTC(cart.total))}
@@ -247,10 +311,23 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
         {e.acceptTerms && <p className="-mt-3 text-sm text-destructive">{e.acceptTerms[0]}</p>}
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-foreground/10 bg-background/95 p-4 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">
           <Button type="submit" size="lg" className="w-full" loading={submitting} data-testid="pay-button">
-            <Lock aria-hidden /> Payer {formatPrice(cart.total)}
+            {method === "CARTE" ? (
+              <>
+                <Lock aria-hidden /> Payer {formatPrice(cart.total)}
+              </>
+            ) : (
+              <>Confirmer la commande · {formatPrice(cart.total)}</>
+            )}
           </Button>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
+          {method === "LIVRAISON"
+            ? "Vous paierez en espèces au livreur à la réception de votre colis. Un email de confirmation vous sera envoyé."
+            : null}
+        </p>
+        <p
+          className={`text-xs leading-relaxed text-muted-foreground ${method === "LIVRAISON" ? "hidden" : ""}`}
+        >
           Vous allez être redirigé vers la page sécurisée du Centre Monétique Interbancaire (CMI). Vos données
           bancaires sont saisies uniquement chez la banque (3D Secure) et ne sont jamais transmises à notre
           boutique. Visa, Mastercard et cartes marocaines.

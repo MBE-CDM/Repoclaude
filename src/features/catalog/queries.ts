@@ -9,11 +9,14 @@ import { type CatalogFilters } from "@/features/catalog/params";
 export const CATALOG_PAGE_SIZE = 24;
 const NEW_DAYS = 30;
 
-/** Produits visibles en boutique : actifs, non archivés, avec au moins une variante en stock. */
+/**
+ * Produits visibles en boutique : actifs et non archivés. Les articles
+ * entièrement épuisés restent visibles avec le badge « Épuisé ».
+ */
 export const visibleProduct: Prisma.ProductWhereInput = {
   active: true,
   deletedAt: null,
-  variants: { some: { stock: { gt: 0 } } },
+  variants: { some: {} },
 };
 
 const cardInclude = {
@@ -36,16 +39,23 @@ export function toCard(p: CardSource): ProductCardData & { id: string } {
     images: p.images.map((i) => ({ url: i.url, alt: i.alt })),
     colors: [...colors.values()],
     isNew: Date.now() - p.createdAt.getTime() < NEW_DAYS * 24 * 3600 * 1000,
+    soldOut: p.variants.every((v) => v.stock === 0),
   };
 }
 
 function buildWhere(f: CatalogFilters): Prisma.ProductWhereInput {
-  const variantFilter: Prisma.ProductVariantWhereInput = {
-    stock: { gt: 0 },
-    ...(f.sizes.length && { size: { in: f.sizes as never } }),
-    ...(f.colors.length && { color: { in: f.colors, mode: "insensitive" } }),
-  };
-  const and: Prisma.ProductWhereInput[] = [visibleProduct, { variants: { some: variantFilter } }];
+  const and: Prisma.ProductWhereInput[] = [visibleProduct];
+  if (f.sizes.length || f.colors.length) {
+    and.push({
+      variants: {
+        some: {
+          stock: { gt: 0 },
+          ...(f.sizes.length && { size: { in: f.sizes as never } }),
+          ...(f.colors.length && { color: { in: f.colors, mode: "insensitive" } }),
+        },
+      },
+    });
+  }
   if (f.gender) and.push({ category: { gender: { in: [f.gender, "UNISEXE"] } } });
   if (f.categorySlug) {
     and.push({ category: { OR: [{ slug: f.categorySlug }, { parent: { slug: f.categorySlug } }] } });
@@ -165,7 +175,7 @@ export async function getPublicProduct(slug: string) {
     include: {
       category: { include: { parent: true } },
       images: { orderBy: { position: "asc" } },
-      variants: { orderBy: [{ color: "asc" }] },
+      variants: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
     },
   });
 }

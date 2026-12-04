@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sizeLabel } from "@/lib/sizes";
 import { notFound } from "next/navigation";
 
 import { OrderTimeline } from "@/features/account/order-timeline";
@@ -36,9 +37,13 @@ export default async function AccountOrderPage({ params }: { params: { number: s
           <h2 className="mt-3 font-mono text-lg">{order.number}</h2>
           <p className="text-xs text-muted-foreground">Passée le {formatDateTime(order.createdAt)}</p>
         </div>
-        <OrderStatusBadge status={order.status} />
+        {order.paymentMethod === "LIVRAISON" && order.status === "EN_ATTENTE" ? (
+          <span className="text-sm">Confirmée · paiement à la livraison</span>
+        ) : (
+          <OrderStatusBadge status={order.status} />
+        )}
       </div>
-      <OrderTimeline status={order.status} />
+      <OrderTimeline status={order.status} method={order.paymentMethod} />
       <div className="grid gap-8 md:grid-cols-[1.5fr_1fr]">
         <div className="space-y-4">
           <h3 className="eyebrow">Articles</h3>
@@ -56,7 +61,7 @@ export default async function AccountOrderPage({ params }: { params: { number: s
                       i.productName
                     )}
                     <span className="block text-xs text-muted-foreground">
-                      {i.color} · {i.size} · x{i.quantity} · {formatPrice(i.unitPrice)}
+                      {i.color} · {sizeLabel(i.size)} · x{i.quantity} · {formatPrice(i.unitPrice)}
                     </span>
                   </span>
                   <span className="tabular-nums">{formatPrice(i.unitPrice * i.quantity)}</span>

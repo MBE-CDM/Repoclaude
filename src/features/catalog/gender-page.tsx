@@ -34,13 +34,13 @@ export async function GenderCatalogPage({
 
   return (
     <CatalogView
-      title={current?.name ?? gender.label}
-      eyebrow={current ? gender.label : "Collection"}
+      title={current?.name ?? (genderKey === "homme" ? "Tous les produits" : gender.label)}
+      eyebrow={current ? "Collection homme" : undefined}
       basePath={current ? categoryPath(genderKey, current.slug) : `/${genderKey}`}
       searchParams={searchParams}
       base={{ gender: gender.value, categorySlug: current?.slug }}
       categories={[
-        { href: `/${genderKey}`, label: "Tout voir", active: !current },
+        { href: `/${genderKey}`, label: "Tous les produits", active: !current },
         ...categories.map((c) => ({
           href: categoryPath(genderKey, c.slug),
           label: c.name,

@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus, PaymentMethod } from "@prisma/client";
 
 import { cn } from "@/lib/utils";
 
@@ -9,8 +9,15 @@ const STEPS: { status: OrderStatus; label: string; hint: string }[] = [
 ];
 
 /** Suivi visuel de la commande (Payée → Expédiée → Livrée). */
-export function OrderTimeline({ status }: { status: OrderStatus }) {
-  if (status === "ANNULEE" || status === "REMBOURSEE" || status === "EN_ATTENTE") {
+export function OrderTimeline({ status, method = "CARTE" }: { status: OrderStatus; method?: PaymentMethod }) {
+  const cod = method === "LIVRAISON";
+  const steps = cod
+    ? [
+        { status: "EN_ATTENTE" as OrderStatus, label: "Confirmée", hint: "Paiement à la livraison" },
+        ...STEPS.slice(1),
+      ]
+    : STEPS;
+  if (status === "ANNULEE" || status === "REMBOURSEE" || (status === "EN_ATTENTE" && !cod)) {
     const text = {
       ANNULEE: "Cette commande a été annulée. Aucun montant n'a été débité ou il a été remboursé.",
       REMBOURSEE:
@@ -19,10 +26,10 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
     }[status];
     return <p className="bg-secondary/60 px-4 py-3 text-sm">{text}</p>;
   }
-  const reached = STEPS.findIndex((s) => s.status === status);
+  const reached = steps.findIndex((s) => s.status === status);
   return (
     <ol className="grid grid-cols-3" aria-label="Suivi de la commande">
-      {STEPS.map((s, i) => {
+      {steps.map((s, i) => {
         const done = i <= reached;
         return (
           <li key={s.status} className="space-y-2" aria-current={i === reached ? "step" : undefined}>
@@ -33,7 +40,7 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
                   done ? "bg-foreground" : "border border-foreground/30",
                 )}
               />
-              {i < STEPS.length - 1 && (
+              {i < steps.length - 1 && (
                 <span className={cn("h-px flex-1", i < reached ? "bg-foreground" : "bg-foreground/20")} />
               )}
             </div>

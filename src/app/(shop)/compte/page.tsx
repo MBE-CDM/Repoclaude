@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AccountOrdersPage() {
   const user = await requireUser("/compte");
   const orders = await prisma.order.findMany({
-    where: { userId: user.id, status: { not: "EN_ATTENTE" } },
+    where: { userId: user.id, NOT: { status: "EN_ATTENTE", paymentMethod: "CARTE" } },
     orderBy: { createdAt: "desc" },
     include: { items: true },
   });
@@ -21,7 +21,7 @@ export default async function AccountOrdersPage() {
   if (!orders.length) {
     return (
       <div className="space-y-6 py-12 text-center">
-        <p className="display text-3xl">Aucune commande pour le moment</p>
+        <p className="text-2xl font-normal">Aucune commande pour le moment</p>
         <Button asChild variant="outline">
           <Link href="/nouveautes">Découvrir les nouveautés</Link>
         </Button>

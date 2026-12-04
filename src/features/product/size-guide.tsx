@@ -15,7 +15,7 @@ const WOMEN = [
   ["M", "38", "86–90", "68–72", "94–98"],
   ["L", "40", "90–96", "72–78", "98–104"],
   ["XL", "42", "96–102", "78–84", "104–110"],
-  ["XXL", "44", "102–108", "84–90", "110–116"],
+  ["2XL", "44", "102–108", "84–90", "110–116"],
 ];
 const MEN = [
   ["XS", "44", "84–88", "70–74", "84–88"],
@@ -23,7 +23,7 @@ const MEN = [
   ["M", "48", "94–100", "80–86", "94–100"],
   ["L", "50", "100–106", "86–92", "100–106"],
   ["XL", "52", "106–112", "92–98", "106–112"],
-  ["XXL", "54", "112–118", "98–104", "112–118"],
+  ["2XL", "54", "112–118", "98–104", "112–118"],
 ];
 
 /** Guide des tailles (mesures du corps en cm). */
@@ -31,7 +31,7 @@ export function SizeGuide({ gender }: { gender: "HOMME" | "FEMME" | "UNISEXE" })
   const rows = gender === "HOMME" ? MEN : WOMEN;
   return (
     <Dialog>
-      <DialogTrigger className="eyebrow link-underline text-muted-foreground">
+      <DialogTrigger className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
         Guide des tailles
       </DialogTrigger>
       <DialogContent className="max-w-xl">

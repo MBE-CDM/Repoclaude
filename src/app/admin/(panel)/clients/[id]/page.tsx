@@ -57,7 +57,7 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
         ].map(([label, value]) => (
           <div key={label} className="bg-card p-5">
             <p className="eyebrow text-muted-foreground">{label}</p>
-            <p className="mt-2 font-display text-3xl tabular-nums">{value}</p>
+            <p className="font-text-2xl mt-2 font-normal tabular-nums">{value}</p>
           </div>
         ))}
       </div>

@@ -19,6 +19,8 @@ export default async function SettingsPage() {
           maintenanceMessage: s.maintenanceMessage,
           shippingFee: centsToInput(s.shippingFee),
           freeShippingThreshold: centsToInput(s.freeShippingThreshold),
+          freeShippingMinItems: String(s.freeShippingMinItems),
+          cashOnDelivery: s.cashOnDelivery,
         }}
       />
     </>

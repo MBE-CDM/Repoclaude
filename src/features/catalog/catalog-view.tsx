@@ -53,7 +53,7 @@ export async function CatalogView({
       <header className="mb-8 space-y-6">
         <div className="space-y-2">
           {eyebrow && <p className="eyebrow text-muted-foreground">{eyebrow}</p>}
-          <h1 className="display text-5xl md:text-6xl">{title}</h1>
+          <h1 className="text-3xl font-normal md:text-[2.5rem]">{title}</h1>
         </div>
         {categories && categories.length > 0 && (
           <nav aria-label="Catégories" className="-mx-1 flex gap-x-6 gap-y-2 overflow-x-auto px-1 pb-1">
@@ -74,7 +74,7 @@ export async function CatalogView({
         )}
       </header>
 
-      <div className="sticky top-16 z-30 -mx-[clamp(1rem,3.5vw,3rem)] mb-8 flex items-center justify-between border-y border-foreground/10 bg-background/95 px-[clamp(1rem,3.5vw,3rem)] py-3 backdrop-blur md:top-24">
+      <div className="-mx-[clamp(1rem,3.5vw,3rem)] mb-8 flex items-center justify-between border-y border-foreground/10 bg-background/95 px-[clamp(1rem,3.5vw,3rem)] py-3 backdrop-blur">
         <p className="eyebrow text-muted-foreground" aria-live="polite">
           {total} article{total > 1 ? "s" : ""}
         </p>
@@ -92,7 +92,7 @@ export async function CatalogView({
         </div>
       ) : (
         <div className="py-24 text-center">
-          <p className="display text-3xl">Aucun article</p>
+          <p className="text-2xl font-normal">Aucun article</p>
           <p className="mt-3 text-sm text-muted-foreground">
             {emptyMessage ?? "Aucun article ne correspond à ces critères. Essayez d'élargir les filtres."}
           </p>

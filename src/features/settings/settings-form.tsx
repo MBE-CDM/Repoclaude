@@ -18,6 +18,8 @@ type Props = {
     maintenanceMessage: string;
     shippingFee: string;
     freeShippingThreshold: string;
+    freeShippingMinItems: string;
+    cashOnDelivery: boolean;
   };
 };
 
@@ -64,10 +66,27 @@ export function SettingsForm({ initial }: Props) {
             name="freeShippingThreshold"
             inputMode="decimal"
             defaultValue={initial.freeShippingThreshold}
-            hint="Mettre 0 pour toujours offrir la livraison."
+            hint="0 = règle désactivée."
             errors={e?.freeShippingThreshold}
           />
+          <FormField
+            label="Livraison gratuite dès (nombre d'articles)"
+            name="freeShippingMinItems"
+            inputMode="numeric"
+            defaultValue={initial.freeShippingMinItems}
+            hint="Affiché dans la barre d'annonce. 0 = règle désactivée."
+            errors={e?.freeShippingMinItems}
+          />
         </div>
+      </Panel>
+
+      <Panel title="Paiement">
+        <CheckboxField
+          name="cashOnDelivery"
+          label="Proposer le paiement à la livraison"
+          hint="Le client paie en espèces au livreur. La commande est confirmée et le stock réservé immédiatement."
+          defaultChecked={initial.cashOnDelivery}
+        />
       </Panel>
 
       <div>

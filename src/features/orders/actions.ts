@@ -7,7 +7,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/auth/guards";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
-import { ORDER_STATUS_LABEL, ORDER_TRANSITIONS } from "@/features/orders/status";
+import { ORDER_STATUS_LABEL, transitionsFor } from "@/features/orders/status";
 
 const schema = z.object({
   orderId: z.string().min(1),
@@ -33,7 +33,7 @@ export async function updateOrderStatusAction(input: z.input<typeof schema>): Pr
 
   const order = await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });
   if (!order) return fail("Commande introuvable.");
-  if (!ORDER_TRANSITIONS[order.status].includes(status)) {
+  if (!transitionsFor(order.status, order.paymentMethod).includes(status)) {
     return fail(
       `Passage de « ${ORDER_STATUS_LABEL[order.status]} » à « ${ORDER_STATUS_LABEL[status]} » non autorisé.`,
     );
@@ -47,6 +47,8 @@ export async function updateOrderStatusAction(input: z.input<typeof schema>): Pr
         status: status as OrderStatus,
         ...(note !== undefined && { adminNote: note || null }),
         ...(status === "PAYEE" && !order.paidAt && { paidAt: now }),
+        // Paiement à la livraison : encaissé à la remise du colis
+        ...(status === "LIVREE" && order.paymentMethod === "LIVRAISON" && !order.paidAt && { paidAt: now }),
       },
     });
     if (moved.count === 0) return "conflict" as const;

@@ -80,6 +80,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: SP })
                   <span className="text-xs text-muted-foreground">
                     {o.email}
                     {!o.userId && " · invité"}
+                    {o.paymentMethod === "LIVRAISON" && " · à la livraison"}
                   </span>
                 </TableCell>
                 <TableCell className="text-muted-foreground">

@@ -29,7 +29,7 @@ export function CartPage() {
   if (cart.lines.length === 0) {
     return (
       <div className="container flex flex-col items-center gap-6 py-32 text-center">
-        <h1 className="display text-5xl">Votre panier est vide</h1>
+        <h1 className="text-3xl font-normal">Votre panier est vide</h1>
         <p className="text-sm text-muted-foreground">Découvrez nos essentiels du quotidien.</p>
         <div className="flex gap-3">
           <Button asChild>
@@ -45,7 +45,7 @@ export function CartPage() {
 
   return (
     <div className="container pb-32 pt-10 md:pt-14 lg:pb-16">
-      <h1 className="display mb-10 text-5xl md:text-6xl">
+      <h1 className="mb-10 text-3xl font-normal md:text-[2.5rem]">
         Panier <span className="text-muted-foreground">({cart.count})</span>
       </h1>
       <div className="grid gap-12 lg:grid-cols-[1.6fr_1fr] lg:gap-16">
@@ -64,6 +64,9 @@ export function CartPage() {
             subtotal={cart.subtotal}
             remaining={cart.remainingForFreeShipping}
             threshold={cart.freeShippingThreshold}
+            remainingItems={cart.remainingItemsForFreeShipping}
+            minItems={cart.freeShippingMinItems}
+            count={cart.count}
           />
 
           {/* Code promo */}
@@ -124,7 +127,7 @@ export function CartPage() {
             />
             <div className="mt-3 flex items-baseline justify-between border-t border-foreground/15 pt-4">
               <span className="eyebrow">Total TTC</span>
-              <span className="font-display text-3xl tabular-nums" data-testid="cart-total">
+              <span className="text-2xl font-semibold tabular-nums" data-testid="cart-total">
                 {formatPrice(cart.total)}
               </span>
             </div>

@@ -18,17 +18,18 @@ const hash = (p) => {
 };
 const post = (body) => fetch(B.replace("localhost", "127.0.0.1") + "/api/paiement/cmi/callback", { method: "POST", body: new URLSearchParams(body) }).then((r) => r.text());
 
+const sizeLabel = (x) => (x === "XXL" ? "2XL" : x);
 async function addAndCheckout(p, slug, color, size, qty = 1) {
   await p.goto(`${B}/produit/${slug}?couleur=${encodeURIComponent(color)}`);
-  await p.getByRole("button", { name: `Taille ${size}`, exact: true }).click();
-  for (let i = 0; i < qty; i++) {
-    await p.getByTestId("add-to-cart").click();
-    await p.getByRole("dialog").waitFor();
-    await p.waitForFunction((n) => document.querySelector("[role=dialog]")?.textContent?.includes(`Panier (${n})`), i + 1);
-    if (i < qty - 1) await p.keyboard.press("Escape");
-  }
-  await p.getByRole("dialog").getByRole("link", { name: "Commander" }).click();
+  await p.getByRole("button", { name: `Taille ${sizeLabel(size)}`, exact: true }).click();
+  for (let i = 1; i < qty; i++) await p.getByRole("button", { name: "Augmenter la quantité" }).click();
+  await p.getByTestId("add-to-cart").click();
+  await p.getByRole("dialog").waitFor();
+  await p.getByRole("dialog").getByRole("link", { name: "Procéder au paiement" }).click();
   await p.waitForURL(B + "/commande");
+}
+async function payByCard(p) {
+  await p.getByText("Carte bancaire", { exact: true }).click();
 }
 async function fillCheckout(p) {
   await p.fill("input[name=email]", "invite.test@example.com");
@@ -42,7 +43,7 @@ async function fillCheckout(p) {
 (async () => {
   sql(`delete from "CartItem"; delete from "Cart"; delete from "LoginAttempt"`);
   const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP localhost 127.0.0.1"] });
-  const [slug, color, size, vid, stock] = sql(`select p.slug||'|'||v.color||'|'||v.size||'|'||v.id||'|'||v.stock from "ProductVariant" v join "Product" p on p.id=v."productId" where p.active and p."deletedAt" is null and v.stock>=5 and p."salePrice" is null and p.price < 20000 limit 1`).split("|");
+  const [slug, color, size, vid, stock] = sql(`select p.slug||'|'||v.color||'|'||v.size||'|'||v.id||'|'||v.stock from "ProductVariant" v join "Product" p on p.id=v."productId" where p.active and p."deletedAt" is null and v.stock>=10 and p."salePrice" is null and p.price < 20000 limit 1`).split("|");
   const price = Number(sql(`select price from "Product" where slug='${slug}'`));
 
   // --- Parcours invité : validation puis paiement accepté ---------------------------
@@ -53,7 +54,8 @@ async function fillCheckout(p) {
   check("Validation : champs obligatoires + CGV", await p.getByText("Veuillez accepter les conditions générales de vente.").waitFor({ timeout: 10000 }).then(() => true, () => false));
   await fillCheckout(p);
   await p.getByLabel(/J'accepte les conditions/).check();
-  check("Bouton « Payer X MAD » = total serveur", (await p.getByTestId("pay-button").textContent()).includes(((2 * price + 3000) / 100).toFixed(2).replace(".", ",")));
+  await payByCard(p);
+  check("Bouton « Payer X DH » = total serveur", (await p.getByTestId("pay-button").textContent()).includes(((2 * price + 3000) / 100).toFixed(2).replace(".", ",") + " DH"));
   await p.getByTestId("pay-button").click();
   await p.waitForURL(/\/api\/paiement\/simulateur/);
   const orderNumber = sql(`select number from "Order" where email='invite.test@example.com' order by "createdAt" desc limit 1`);
@@ -66,7 +68,7 @@ async function fillCheckout(p) {
   check("Stock décrémenté de 2", Number(sql(`select stock from "ProductVariant" where id='${vid}'`)) === Number(stock) - 2);
   check("Paiement REUSSI avec transaction", sql(`select p.status||'/'||(p."transactionId" is not null) from "Payment" p join "Order" o on o.id=p."orderId" where o.number='${orderNumber}'`) === "REUSSI/true");
   check("Aucune donnée carte stockée", !sql(`select "rawResponse"::text from "Payment" p join "Order" o on o.id=p."orderId" where o.number='${orderNumber}'`).match(/card|pan|cvv|expiry/i));
-  check("Panier vidé", (await p.getByTestId("cart-button").textContent()).includes("(0)"));
+  check("Panier vidé", (await p.getByTestId("cart-button").getAttribute("aria-label")).includes("0 article"));
   const log = require("fs").readFileSync(process.argv[2], "utf8");
   check("Email de confirmation émis (client + équipe)", log.includes(`Confirmation de votre commande ${orderNumber}`) && log.includes(`Nouvelle commande payée : ${orderNumber}`));
 
@@ -86,13 +88,14 @@ async function fillCheckout(p) {
   await addAndCheckout(p, slug, color, size, 1);
   await fillCheckout(p);
   await p.getByLabel(/J'accepte les conditions/).check();
+  await payByCard(p);
   await p.getByTestId("pay-button").click();
   await p.waitForURL(/simulateur/);
   await p.getByRole("button", { name: "Simuler un refus" }).click();
   await p.waitForURL(/\/commande\/echec/);
   const n2 = new URL(p.url()).searchParams.get("n");
   check("Refus : page échec, commande toujours EN_ATTENTE, stock intact", sql(`select status from "Order" where number='${n2}'`) === "EN_ATTENTE" && Number(sql(`select stock from "ProductVariant" where id='${vid}'`)) === Number(stock) - 2);
-  check("Refus : panier conservé", (await p.getByTestId("cart-button").textContent()).includes("(1)"));
+  check("Refus : panier conservé", (await p.getByTestId("cart-button").getAttribute("aria-label")).includes("1 article"));
   await p.getByRole("button", { name: /Réessayer/ }).click();
   await p.waitForURL(/simulateur/);
   await p.getByRole("button", { name: "Simuler un paiement accepté" }).click();
@@ -108,6 +111,7 @@ async function fillCheckout(p) {
   await addAndCheckout(p, slug, color, size, 1);
   await fillCheckout(p);
   await p.getByLabel(/J'accepte les conditions/).check();
+  await payByCard(p);
   await p.getByTestId("pay-button").click();
   await p.waitForURL(/simulateur/);
   const saved = sql(`select stock from "ProductVariant" where id='${vid}'`);
@@ -127,6 +131,7 @@ async function fillCheckout(p) {
   await p.getByRole("button", { name: `Taille ${size}`, exact: true }).click();
   await p.getByTestId("add-to-cart").click();
   await p.getByRole("dialog").waitFor();
+  await p.keyboard.press("Escape");
   await p.goto(B + "/panier");
   await p.fill("input[autocomplete=off]", "BIENVENUE10");
   await p.getByRole("button", { name: "Appliquer" }).click();
@@ -134,12 +139,34 @@ async function fillCheckout(p) {
   await p.goto(B + "/commande");
   await fillCheckout(p);
   await p.getByLabel(/J'accepte les conditions/).check();
+  await payByCard(p);
   await p.getByTestId("pay-button").click();
   await p.waitForURL(/simulateur/);
   await p.getByRole("button", { name: "Simuler un paiement accepté" }).click();
   await p.waitForURL(/\/commande\/confirmation/);
   const n4 = new URL(p.url()).searchParams.get("n");
   check("Promo : remise enregistrée et usage +1", sql(`select discount from "Order" where number='${n4}'`) === String(Math.round(price / 10)) && Number(sql(`select "usedCount" from "Promotion" where code='BIENVENUE10'`)) === used + 1);
+  await ctx.close();
+
+  // --- Paiement à la livraison ----------------------------------------------------------
+  ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  p = await ctx.newPage();
+  const codStock = Number(sql(`select stock from "ProductVariant" where id='${vid}'`));
+  await addAndCheckout(p, slug, color, size, 3);
+  await fillCheckout(p);
+  await p.locator("input[name=giftPackaging]").check();
+  await p.getByLabel(/J'accepte les conditions/).check();
+  check("Livraison : bouton « Confirmer la commande »", (await p.getByTestId("pay-button").textContent()).includes("Confirmer la commande"));
+  check("Livraison offerte dès 3 articles au checkout", (await p.textContent("aside")).includes("Offerte"));
+  await p.getByTestId("pay-button").click();
+  await p.waitForURL(/\/commande\/confirmation/);
+  const n5 = new URL(p.url()).searchParams.get("n");
+  check("Confirmation : « vous paierez … au livreur »", (await p.textContent("main")).includes("au livreur"));
+  check("Commande LIVRAISON confirmée (En attente), packaging noté", sql(`select status||'/'||"paymentMethod"||'/'||"giftPackaging"||'/'||"shippingFee" from "Order" where number='${n5}'`) === "EN_ATTENTE/LIVRAISON/true/0");
+  check("Livraison : stock réservé immédiatement (-3)", Number(sql(`select stock from "ProductVariant" where id='${vid}'`)) === codStock - 3);
+  check("Livraison : panier vidé", (await p.getByTestId("cart-button").getAttribute("aria-label")).includes("0 article"));
+  const log2 = require("fs").readFileSync(process.argv[2], "utf8");
+  check("Livraison : email de confirmation", log2.includes(`Confirmation de votre commande ${n5}`) && log2.includes("paiement à la livraison"));
   await ctx.close();
 
   await browser.close();

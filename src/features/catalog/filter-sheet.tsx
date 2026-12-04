@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { sizeLabel } from "@/lib/sizes";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
 
@@ -96,7 +97,7 @@ export function FilterSheet({
                         on ? "bg-foreground text-background" : "hover:bg-card",
                       )}
                     >
-                      {s}
+                      {sizeLabel(s)}
                     </button>
                   );
                 })}

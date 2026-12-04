@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { CheckoutForm } from "@/features/checkout/checkout-form";
 import { getCartView } from "@/features/cart/server";
+import { getSettings } from "@/features/settings/queries";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 
@@ -25,7 +26,7 @@ export default async function CheckoutPage() {
 
   return (
     <div className="container pb-32 pt-10 md:pt-14 lg:pb-16">
-      <h1 className="display mb-10 text-5xl md:text-6xl">Commande</h1>
+      <h1 className="mb-10 text-3xl font-normal md:text-[2.5rem]">Commande</h1>
       <CheckoutForm
         defaults={{
           email: account?.email ?? "",
@@ -37,6 +38,7 @@ export default async function CheckoutPage() {
           postalCode: a?.postalCode ?? "",
           country: a?.country ?? "MA",
           loggedIn: !!account,
+          cashOnDelivery: (await getSettings()).cashOnDelivery,
         }}
       />
     </div>

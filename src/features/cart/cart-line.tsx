@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { sizeLabel } from "@/lib/sizes";
 import { skipOptimization } from "@/lib/images";
 import Link from "next/link";
 import { Minus, Plus } from "lucide-react";
@@ -37,16 +38,13 @@ export function CartLine({ line, compact = false }: { line: CartLineView; compac
       </Link>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
-          <Link
-            href={`/produit/${line.slug}`}
-            className="text-[0.8125rem] uppercase tracking-[0.08em] hover:underline"
-          >
+          <Link href={`/produit/${line.slug}`} className="text-[0.9375rem] hover:underline">
             {line.name}
           </Link>
           <span className="shrink-0 text-sm tabular-nums">{formatPrice(line.unitPrice * line.quantity)}</span>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          {line.color} · {line.size}
+          {line.color} · {sizeLabel(line.size)}
           {line.unitPrice < line.originalPrice && (
             <>
               {" "}

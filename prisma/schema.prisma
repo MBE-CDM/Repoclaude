@@ -55,6 +55,12 @@ enum OrderStatus {
   REMBOURSEE
 }
 
+/// Mode de paiement choisi au checkout
+enum PaymentMethod {
+  CARTE // CMI, 3D Secure
+  LIVRAISON // paiement à la livraison (cash on delivery)
+}
+
 enum PaymentStatus {
   EN_ATTENTE
   REUSSI
@@ -288,6 +294,8 @@ model Order {
   promotionId String?
   promoCode   String? // copie du code appliqué
   status      OrderStatus @default(EN_ATTENTE)
+  paymentMethod PaymentMethod @default(CARTE)
+  giftPackaging Boolean @default(false) // packaging spécial demandé
   adminNote   String? // note interne (ex. numéro de suivi transporteur)
   // Marqueur d'idempotence : stock décrémenté une seule fois
   stockDecrementedAt DateTime?
@@ -355,6 +363,15 @@ model Setting {
   maintenanceMode       Boolean  @default(false)
   maintenanceMessage    String   @default("Notre boutique est en cours de maintenance. Merci de revenir dans quelques instants.")
   shippingFee           Int      @default(3000) // 30,00 MAD
-  freeShippingThreshold Int      @default(50000) // 500,00 MAD
+  freeShippingThreshold Int      @default(0) // montant pour la livraison offerte (0 = désactivé)
+  freeShippingMinItems  Int      @default(3) // livraison offerte dès N articles (0 = désactivé)
+  cashOnDelivery        Boolean  @default(true) // paiement à la livraison proposé
   updatedAt             DateTime @updatedAt
+}
+
+/// Inscriptions à la newsletter (pied de page)
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
 }

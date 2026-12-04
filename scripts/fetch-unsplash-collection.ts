@@ -2,7 +2,7 @@
  * Constitue la collection photo de démonstration à partir de l'API officielle Unsplash.
  *   npx tsx scripts/fetch-unsplash-collection.ts
  *
- * - 1 recherche par catégorie (6 requêtes) : respecte la limite de 50 requêtes/heure
+ * - 1 recherche par catégorie (9 requêtes) : respecte la limite de 50 requêtes/heure
  *   d'une application Unsplash en mode démo ;
  * - jusqu'à 2 photos par produit (une par couleur), au format portrait ;
  * - conformément aux règles de l'API : images affichées depuis images.unsplash.com
@@ -17,12 +17,15 @@ import fs from "node:fs";
 import path from "node:path";
 
 const QUERIES: Record<string, string> = {
-  "h-tshirts": "men t-shirt outfit",
-  "h-pantalons": "men trousers outfit",
-  "h-vestes": "men jacket outfit",
-  "f-robes": "woman dress fashion",
-  "f-tops": "woman blouse fashion",
-  "f-pantalons": "woman wide leg trousers",
+  "pull-demi-zip": "men half zip knit sweater",
+  pulls: "men knit sweater outfit",
+  chemises: "men shirt outfit",
+  pantalons: "men trousers outfit",
+  vestes: "men bomber jacket outfit",
+  survetements: "men tracksuit outfit",
+  polos: "men polo shirt outfit",
+  shorts: "men shorts outfit",
+  tshirts: "men t-shirt outfit",
 };
 
 type Photo = {
@@ -48,7 +51,7 @@ let requests = 0;
 
 for (const [category, query] of Object.entries(QUERIES)) {
   const res = api<{ results: Photo[] }>(
-    `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=20&orientation=portrait&content_filter=high`,
+    `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=15&orientation=portrait&content_filter=high`,
   );
   requests++;
   collection[category] = res.results

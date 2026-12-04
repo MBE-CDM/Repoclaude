@@ -32,7 +32,7 @@ export function ConfirmDialog({
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-foreground/40" />
         <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-6 bg-card p-6 md:p-8">
-          <AlertDialog.Title className="display text-3xl">{title}</AlertDialog.Title>
+          <AlertDialog.Title className="text-2xl font-normal">{title}</AlertDialog.Title>
           {description && (
             <AlertDialog.Description className="text-sm text-muted-foreground">
               {description}

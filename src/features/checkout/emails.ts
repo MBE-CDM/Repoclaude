@@ -44,10 +44,10 @@ export async function sendOrderPaidEmails(order: FullOrder) {
   await sendEmail({
     to: order.email,
     subject: `Confirmation de votre commande ${order.number}`,
-    text: `Merci pour votre commande ${order.number} d'un montant de ${formatPrice(order.total)}. Nous la préparons et vous informerons de son expédition.\nSuivi : ${link}`,
+    text: `Merci pour votre commande ${order.number} d'un montant de ${formatPrice(order.total)}${order.paymentMethod === "LIVRAISON" ? " (paiement à la livraison)" : ""}. Nous la préparons et vous informerons de son expédition.\nSuivi : ${link}`,
     html: emailLayout(
       "Merci pour votre commande",
-      `<p>Votre paiement a bien été accepté. Commande <strong>${order.number}</strong>.</p>
+      `<p>${order.paymentMethod === "LIVRAISON" ? "Votre commande est confirmée : vous paierez en espèces au livreur, à la réception." : "Votre paiement a bien été accepté."} Commande <strong>${order.number}</strong>.${order.giftPackaging ? " Packaging spécial demandé." : ""}</p>
        ${itemsTable(order)}
        <p style="margin-top:24px"><strong>Livraison</strong><br>${address}</p>
        ${emailButton(link, "Voir ma commande")}`,
@@ -58,7 +58,7 @@ export async function sendOrderPaidEmails(order: FullOrder) {
   if (admin) {
     await sendEmail({
       to: admin,
-      subject: `Nouvelle commande payée : ${order.number} (${formatPrice(order.total)})`,
+      subject: `Nouvelle commande ${order.paymentMethod === "LIVRAISON" ? "(paiement à la livraison)" : "payée"} : ${order.number} (${formatPrice(order.total)})`,
       text: `Commande ${order.number} payée par ${order.email}. Total ${formatPrice(order.total)}.`,
       html: emailLayout(
         `Nouvelle commande ${order.number}`,

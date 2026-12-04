@@ -32,7 +32,7 @@ function Kpi({
       <p className="eyebrow text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-3 break-words font-display text-3xl tabular-nums 2xl:text-4xl",
+          "font-text-2xl mt-3 break-words font-normal tabular-nums 2xl:text-4xl",
           tone === "alert" && "text-accent",
         )}
       >
@@ -76,7 +76,12 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
           value={String(d.outOfStockProducts.length)}
           sub={
             d.outOfStockProducts.length
-              ? `${d.outOfStockProducts.slice(0, 2).map((p) => p.name).join(", ")}${d.outOfStockProducts.length > 2 ? "…" : ""} · ${d.outOfStockVariants} variante(s) à 0`
+              ? `${d.outOfStockProducts
+                  .slice(0, 2)
+                  .map((p) => p.name)
+                  .join(
+                    ", ",
+                  )}${d.outOfStockProducts.length > 2 ? "…" : ""} · ${d.outOfStockVariants} variante(s) à 0`
               : `${d.outOfStockVariants} variante(s) à 0 en stock`
           }
           href="/admin/produits?stock=rupture"

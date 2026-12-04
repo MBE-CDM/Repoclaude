@@ -1,10 +1,10 @@
 import { COMPANY, LegalPage } from "@/features/legal/legal-page";
 
-export const metadata = { title: "Politique de retour" };
+export const metadata = { title: "Politique de retour et de remboursement" };
 
 export default function Page() {
   return (
-    <LegalPage title="Retours & échanges" updated="décembre 2026">
+    <LegalPage title="Politique de retour et de remboursement" updated="décembre 2026">
       <section>
         <h2>30 jours pour changer d&apos;avis</h2>
         <p>

@@ -27,7 +27,9 @@ export type CartView = {
   shippingFee: number;
   total: number;
   remainingForFreeShipping: number;
+  remainingItemsForFreeShipping: number;
   freeShippingThreshold: number;
+  freeShippingMinItems: number;
   promoError: string | null;
 };
 
@@ -40,7 +42,9 @@ export const EMPTY_CART: CartView = {
   shippingFee: 0,
   total: 0,
   remainingForFreeShipping: 0,
+  remainingItemsForFreeShipping: 0,
   freeShippingThreshold: 0,
+  freeShippingMinItems: 0,
   promoError: null,
 };
 

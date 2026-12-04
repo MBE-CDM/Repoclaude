@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { OrderStatusControl } from "@/features/orders/order-status-control";
 import { getOrder } from "@/features/orders/queries";
 import { OrderStatusBadge } from "@/features/orders/status-badge";
+import { PAYMENT_METHOD_LABEL } from "@/features/orders/status";
 import { requireStaff } from "@/lib/auth/guards";
 import { formatDateTime } from "@/lib/dates";
 import { formatPrice, vatFromTTC } from "@/lib/money";
@@ -131,7 +132,19 @@ export default async function OrderDetailPage({ params }: { params: { id: string
 
         <div className="space-y-6">
           <Panel title="Statut">
-            <OrderStatusControl orderId={order.id} status={order.status} note={order.adminNote ?? ""} />
+            <div className="mb-5 space-y-1 text-sm">
+              <p>
+                Paiement :{" "}
+                <strong className="font-medium">{PAYMENT_METHOD_LABEL[order.paymentMethod]}</strong>
+              </p>
+              {order.giftPackaging && <p className="text-accent">🎁 Packaging spécial demandé</p>}
+            </div>
+            <OrderStatusControl
+              orderId={order.id}
+              status={order.status}
+              note={order.adminNote ?? ""}
+              method={order.paymentMethod}
+            />
           </Panel>
           <Panel title="Client">
             <div className="space-y-1 text-sm">

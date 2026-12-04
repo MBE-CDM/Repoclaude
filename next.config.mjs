@@ -16,6 +16,13 @@ const nextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "25mb" },
   },
+  // Boutique homme : l'ancien univers « Femme » renvoie vers la collection
+  async redirects() {
+    return [
+      { source: "/femme", destination: "/homme", permanent: false },
+      { source: "/femme/:path*", destination: "/homme", permanent: false },
+    ];
+  },
   images: {
     remotePatterns,
     formats: ["image/avif", "image/webp"],

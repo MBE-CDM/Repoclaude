@@ -17,6 +17,8 @@ const settingsSchema = z.object({
     .max(500, { error: "500 caractères maximum." }),
   shippingFee: moneyCents("Les frais de livraison"),
   freeShippingThreshold: moneyCents("Le seuil de livraison gratuite"),
+  freeShippingMinItems: z.coerce.number({ error: "Nombre invalide." }).int().min(0).max(50),
+  cashOnDelivery: z.boolean(),
 });
 
 export async function updateSettingsAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -26,6 +28,8 @@ export async function updateSettingsAction(_prev: ActionResult, formData: FormDa
     maintenanceMessage: formData.get("maintenanceMessage"),
     shippingFee: formData.get("shippingFee"),
     freeShippingThreshold: formData.get("freeShippingThreshold"),
+    freeShippingMinItems: formData.get("freeShippingMinItems"),
+    cashOnDelivery: formData.get("cashOnDelivery") === "on",
   });
   if (!parsed.success) return fromZodError(parsed.error);
 

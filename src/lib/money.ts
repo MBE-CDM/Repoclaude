@@ -6,15 +6,11 @@
 export const CURRENCY = "MAD";
 export const VAT_RATE = 0.2; // TVA 20 %
 
-const formatter = new Intl.NumberFormat("fr-MA", {
-  style: "currency",
-  currency: CURRENCY,
-  minimumFractionDigits: 2,
-});
+const formatter = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** 19900 => "199,00 MAD" */
+/** 28900 => "289,00 DH" (dirham, affichage usuel au Maroc) */
 export function formatPrice(cents: number): string {
-  return formatter.format(cents / 100);
+  return `${formatter.format(cents / 100).replace(/\u202f|\u00a0/g, " ")} DH`;
 }
 
 /** Convertit un montant saisi en MAD (ex. 199.9) en centimes (19990). */

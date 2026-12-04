@@ -14,6 +14,12 @@ import { checkoutSchema, type CheckoutInput } from "@/features/checkout/schemas"
 import { startPayment } from "@/features/checkout/payment";
 import { verifyOrderToken } from "@/features/checkout/token";
 import type { RedirectForm } from "@/features/payment/types";
+import { getSettings } from "@/features/settings/queries";
+import { orderToken } from "@/features/checkout/token";
+import { sendOrderPaidEmails } from "@/features/checkout/emails";
+
+/** Suite de la commande : redirection vers la banque (carte) ou vers la confirmation (livraison). */
+export type PlaceOrderResult = { kind: "gateway"; form: RedirectForm } | { kind: "redirect"; url: string };
 
 function newOrderNumber() {
   const d = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -28,7 +34,7 @@ function newOrderNumber() {
  *  3. création de la commande EN_ATTENTE (prix figés) ;
  *  4. renvoi du formulaire de redirection vers la page de paiement CMI.
  */
-export async function placeOrderAction(input: CheckoutInput): Promise<ActionResult<RedirectForm>> {
+export async function placeOrderAction(input: CheckoutInput): Promise<ActionResult<PlaceOrderResult>> {
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const data = parsed.data;
@@ -37,6 +43,11 @@ export async function placeOrderAction(input: CheckoutInput): Promise<ActionResu
   if (await isRateLimited(rule))
     return { ok: false, message: "Trop de tentatives. Patientez quelques minutes." };
   await recordAttempt(rule, false);
+
+  const settings = await getSettings();
+  if (data.paymentMethod === "LIVRAISON" && !settings.cashOnDelivery) {
+    return { ok: false, message: "Le paiement à la livraison n'est pas disponible pour le moment." };
+  }
 
   const cart = await findCurrentCart();
   const view = await toCartView(cart);
@@ -74,6 +85,8 @@ export async function placeOrderAction(input: CheckoutInput): Promise<ActionResu
           promotionId: view.discount > 0 ? cart.promotionId : null,
           promoCode: view.discount > 0 ? view.promoCode : null,
           cartId: cart.id,
+          paymentMethod: data.paymentMethod,
+          giftPackaging: data.giftPackaging,
           items: {
             create: view.lines.map((l) => ({
               variantId: l.variantId,
@@ -117,7 +130,61 @@ export async function placeOrderAction(input: CheckoutInput): Promise<ActionResu
     }
   }
 
-  return { ok: true, data: await startPayment(order) };
+  // --- Paiement à la livraison : commande confirmée tout de suite -----------
+  if (data.paymentMethod === "LIVRAISON") {
+    const confirmed = await confirmCashOnDeliveryOrder(order.id);
+    if (!confirmed.ok) return { ok: false, message: confirmed.message };
+    const full = await prisma.order.findUnique({ where: { id: order.id }, include: { items: true } });
+    if (full) await sendOrderPaidEmails(full).catch((e) => console.error("[email] confirmation", e));
+    return {
+      ok: true,
+      data: {
+        kind: "redirect",
+        url: `/commande/confirmation?n=${encodeURIComponent(order.number)}&t=${orderToken(order.number)}`,
+      },
+    };
+  }
+
+  return { ok: true, data: { kind: "gateway", form: await startPayment(order) } };
+}
+
+/**
+ * Commande « paiement à la livraison » : réserve le stock (décrément conditionnel,
+ * jamais négatif), compte l'usage du code promo et vide le panier — en une transaction.
+ * La commande reste « En attente » (non payée) jusqu'à la livraison.
+ */
+async function confirmCashOnDeliveryOrder(orderId: string): Promise<{ ok: boolean; message?: string }> {
+  class OutOfStock extends Error {}
+  try {
+    await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
+      for (const it of order.items) {
+        const dec = await tx.productVariant.updateMany({
+          where: { id: it.variantId, stock: { gte: it.quantity } },
+          data: { stock: { decrement: it.quantity } },
+        });
+        if (dec.count === 0) throw new OutOfStock(it.productName);
+      }
+      await tx.order.update({ where: { id: orderId }, data: { stockDecrementedAt: new Date() } });
+      if (order.promotionId)
+        await tx.promotion.update({
+          where: { id: order.promotionId },
+          data: { usedCount: { increment: 1 } },
+        });
+      if (order.cartId) {
+        await tx.cartItem.deleteMany({ where: { cartId: order.cartId } });
+        await tx.cart.updateMany({ where: { id: order.cartId }, data: { promotionId: null } });
+      }
+    });
+    return { ok: true };
+  } catch (e) {
+    if (!(e instanceof OutOfStock)) throw e;
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { status: "ANNULEE", adminNote: `Rupture au moment de la commande : ${e.message}` },
+    });
+    return { ok: false, message: `« ${e.message} » vient d'être épuisé. Vérifiez votre panier.` };
+  }
 }
 
 /** Nouvelle tentative de paiement (page d'échec). */

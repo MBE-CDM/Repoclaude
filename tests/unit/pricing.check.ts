@@ -15,3 +15,8 @@ t("minimum non atteint", pick(computeTotals([L(30000)], { ...base, type: "MONTAN
 t("expiré", computeTotals([L(30000)], { ...base, type: "POURCENTAGE", value: 10, endsAt: new Date(0) }, S).promoError, "Ce code promo a expiré.");
 t("épuisé", computeTotals([L(30000)], { ...base, type: "POURCENTAGE", value: 10, maxUses: 5, usedCount: 5 }, S).promoError, "Ce code promo a atteint sa limite d'utilisation.");
 t("panier vide : 0", pick(computeTotals([], null, S)), [0, 0, 0, 0, null]);
+// Livraison offerte dès 3 articles
+const S3 = { shippingFee: 3000, freeShippingThreshold: 0, freeShippingMinItems: 3 };
+t("2 articles : livraison payante, il en manque 1", [computeTotals([L(10000, 2)], null, S3).shippingFee, computeTotals([L(10000, 2)], null, S3).remainingItemsForFreeShipping], [3000, 1]);
+t("3 articles : livraison offerte", computeTotals([L(10000), L(5000, 2)], null, S3).shippingFee, 0);
+t("article indisponible non compté", computeTotals([L(10000, 2), L(5000, 1, false)], null, S3).shippingFee, 3000);

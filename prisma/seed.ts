@@ -12,7 +12,7 @@
 import { PrismaClient, Gender, Role, PromotionType, type OrderStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import fs from "node:fs";
-import { COLLECTION } from "./data/collection";
+import { COLLECTION, MEN_CATEGORIES } from "./data/collection";
 import path from "node:path";
 
 const prisma = new PrismaClient();
@@ -23,14 +23,8 @@ const prisma = new PrismaClient();
 
 type CategorySeed = { key: string; name: string; slug: string; gender: Gender };
 
-const CATEGORIES: CategorySeed[] = [
-  { key: "h-tshirts", name: "T-shirts", slug: "homme-t-shirts", gender: Gender.HOMME },
-  { key: "h-pantalons", name: "Pantalons", slug: "homme-pantalons", gender: Gender.HOMME },
-  { key: "h-vestes", name: "Vestes", slug: "homme-vestes", gender: Gender.HOMME },
-  { key: "f-robes", name: "Robes", slug: "femme-robes", gender: Gender.FEMME },
-  { key: "f-tops", name: "Tops", slug: "femme-tops", gender: Gender.FEMME },
-  { key: "f-pantalons", name: "Pantalons", slug: "femme-pantalons", gender: Gender.FEMME },
-];
+// 8 catégories homme (menu de la boutique)
+const CATEGORIES: CategorySeed[] = MEN_CATEGORIES.map((c) => ({ ...c, gender: Gender.HOMME }));
 
 // Catalogue : voir prisma/data/collection.ts (photos réelles Unsplash, couleurs fidèles aux photos)
 const PRODUCTS = COLLECTION;
@@ -235,7 +229,7 @@ async function main() {
   for (const [i, p] of PRODUCTS.entries()) {
     const slug = slugify(p.name);
     const createdAt = new Date(Date.now() - (PRODUCTS.length - i) * 24 * 3600 * 1000);
-    const colors = [...new Map(p.photos.map((ph) => [ph.color, ph.hex])).entries()];
+    const colors = p.colors.map((c) => [c.color, c.hex] as const);
 
     const variants = colors.flatMap(([color, hex]) =>
       p.sizes.map((size) => {
@@ -250,7 +244,7 @@ async function main() {
           size,
           color,
           colorHex: hex,
-          sku: `${initials}-${String(i + 1).padStart(3, "0")}-${slugify(color).slice(0, 3).toUpperCase()}-${size}`,
+          sku: `${initials}-${String(i + 1).padStart(3, "0")}-${slugify(color).replace(/-/g, "").slice(0, 6).toUpperCase()}-${size}`,
           stock,
         };
       }),
@@ -258,8 +252,10 @@ async function main() {
     variantCount += variants.length;
 
     // Photos réelles (Unsplash, servies par leur CDN) ; visuel SVG de secours sinon
-    const images = p.photos.map((ph, position) => {
-      const photo = manifest?.[ph.cat]?.[ph.index];
+    // (une couleur sans photo dédiée n'ajoute pas d'image)
+    const withPhoto = p.colors.filter((c) => c.photo);
+    const images = withPhoto.map((ph, position) => {
+      const photo = ph.photo ? manifest?.[ph.photo.cat]?.[ph.photo.index] : undefined;
       if (photo) {
         usedPhotos.push(photo);
         return {
@@ -327,7 +323,7 @@ async function main() {
   // Un produit entièrement en rupture, pour l'indicateur du tableau de bord
   if (!PRODUCTION)
     await prisma.productVariant.updateMany({
-      where: { product: { slug: "pantalon-slim-ville" } },
+      where: { product: { slug: "short-cargo" } }, // article « Épuisé » de démonstration
       data: { stock: 0 },
     });
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sizeLabel } from "@/lib/sizes";
 import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,8 @@ type Props = { searchParams: { n?: string; t?: string } };
 export default async function ConfirmationPage({ searchParams }: Props) {
   const order = await getOrderFromLink(searchParams.n, searchParams.t);
   if (order.status === "ANNULEE") redirect(`/commande/echec?n=${order.number}&t=${searchParams.t}`);
-  const pending = order.status === "EN_ATTENTE";
+  const cod = order.paymentMethod === "LIVRAISON";
+  const pending = order.status === "EN_ATTENTE" && !cod;
 
   return (
     <div className="container max-w-2xl space-y-10 py-16 md:py-24">
@@ -25,11 +27,13 @@ export default async function ConfirmationPage({ searchParams }: Props) {
         <p className="eyebrow text-muted-foreground">
           {pending ? "Paiement en cours de confirmation" : "Commande confirmée"}
         </p>
-        <h1 className="display text-5xl md:text-6xl">{pending ? <>Un instant…</> : <>Merci !</>}</h1>
+        <h1 className="text-3xl font-normal md:text-[2.5rem]">{pending ? <>Un instant…</> : <>Merci !</>}</h1>
         <p className="text-sm text-muted-foreground">
           {pending
             ? "Nous attendons la confirmation de votre banque. Cette page se met à jour automatiquement."
-            : `Votre commande ${order.number} est payée. Un email de confirmation a été envoyé à ${order.email}.`}
+            : cod
+              ? `Votre commande ${order.number} est confirmée. Vous paierez ${""}en espèces au livreur, à la réception. Un email de confirmation a été envoyé à ${order.email}.`
+              : `Votre commande ${order.number} est payée. Un email de confirmation a été envoyé à ${order.email}.`}
         </p>
         <p className="eyebrow">
           N° de commande{" "}
@@ -44,15 +48,15 @@ export default async function ConfirmationPage({ searchParams }: Props) {
             <span>
               {i.productName}{" "}
               <span className="text-muted-foreground">
-                · {i.color} · {i.size} · x{i.quantity}
+                · {i.color} · {sizeLabel(i.size)} · x{i.quantity}
               </span>
             </span>
             <span className="tabular-nums">{formatPrice(i.unitPrice * i.quantity)}</span>
           </div>
         ))}
         <div className="flex justify-between border-t border-foreground/15 pt-4">
-          <span className="eyebrow">Total payé</span>
-          <span className="font-display text-2xl">{formatPrice(order.total)}</span>
+          <span className="eyebrow">{cod ? "À payer à la livraison" : "Total payé"}</span>
+          <span className="text-2xl font-semibold tabular-nums">{formatPrice(order.total)}</span>
         </div>
         <p className="text-muted-foreground">
           Livraison : {order.shippingFullName}, {order.shippingLine1}, {order.shippingPostalCode}{" "}

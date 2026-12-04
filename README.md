@@ -84,9 +84,18 @@ Variables : `CMI_CLIENT_ID`, `CMI_STORE_KEY`, `CMI_TEST_MODE` (sandbox), `SITE_U
 En développement, `CMI_SIMULATOR="true"` remplace la page CMI par un simulateur local (succès / refus).
 Code isolé dans `src/features/payment/` (interface `PaymentGateway`) pour ajouter une autre passerelle.
 
+## Boutique homme — style et parcours
+
+- Barre d'annonce « Livraison offerte dès N articles » (Paramètres → livraison), ligne WhatsApp / Instagram
+  (`NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_INSTAGRAM_URL`), logo de la marque (`public/brand/`).
+- Fiche produit : galerie (compteur « 1 / 7 » mobile, miniatures desktop), pastilles couleur / taille (indisponible barrée),
+  quantité « (N dans le panier) », « Ajouter au panier » → pop-up, « Commander maintenant », packaging, partage.
+- Paiement : carte (CMI 3D Secure) ou **paiement à la livraison** (activable dans Paramètres) ; packaging spécial au checkout.
+- Prix en DH, tailles affichées S → 2XL.
+
 ## Collection de démonstration (photos réelles)
 
-`npx prisma db seed` charge **20 articles** illustrés par **35 photos réelles** issues d'Unsplash
+`npx prisma db seed` charge **18 articles homme** (8 catégories) illustrés par **33 photos réelles** issues d'Unsplash
 (`prisma/data/collection.ts` + `prisma/data/unsplash-collection.json`). Les couleurs déclarées correspondent aux photos.
 
 - Conformément aux règles de l'API Unsplash : images affichées depuis `images.unsplash.com`, photographe crédité

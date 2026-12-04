@@ -1,8 +1,9 @@
+import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { MaintenancePage } from "@/components/layout/maintenance-page";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { CartProvider } from "@/features/cart/cart-context";
-import { MiniCart } from "@/features/cart/mini-cart";
+import { AddedToCartDialog } from "@/features/cart/added-to-cart-dialog";
 import { getCartView } from "@/features/cart/server";
 import { getSettings } from "@/features/settings/queries";
 import { getCurrentUser } from "@/lib/auth/guards";
@@ -33,13 +34,14 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             Mode maintenance actif — seuls les membres de l&apos;équipe voient la boutique
           </div>
         )}
+        <AnnouncementBar minItems={settings.freeShippingMinItems} />
         <SiteHeader />
         <main id="contenu" className="flex-1">
           {children}
         </main>
-        <SiteFooter />
+        <SiteFooter cashOnDelivery={settings.cashOnDelivery} />
       </div>
-      <MiniCart />
+      <AddedToCartDialog />
     </CartProvider>
   );
 }

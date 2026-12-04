@@ -1,4 +1,4 @@
-/* Tests de bout en bout — vitrine client (étape 4). Base seedée requise.
+/* Tests de bout en bout — vitrine homme (style Dawn). Base seedée requise.
  * Usage : npx next start -p 3100 &  puis  node tests/e2e/shop.cjs
  */
 const { chromium, devices } = require("playwright");
@@ -12,165 +12,143 @@ const check = (name, cond, extra = "") => { cond ? pass++ : fail++; console.log(
 const LAUNCH = { args: ["--host-resolver-rules=MAP localhost 127.0.0.1"] };
 const toast = (p, text) => p.locator("[data-sonner-toast]").filter({ hasText: text }).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
 const cards = (p) => p.locator("main a[href^='/produit/']:has(h3)");
-const mad = (s) => Number(s.replace(/[^\d,]/g, "").replace(",", "."));
-const VISIBLE = `p.active and p."deletedAt" is null and exists (select 1 from "ProductVariant" v where v."productId"=p.id and v.stock>0)`;
+const label = (s) => (s === "XXL" ? "2XL" : s);
+const PRODUCT = "/produit/pull-torsade-demi-zip";
 
 (async () => {
-  sql(`delete from "LoginAttempt"; delete from "CartItem"; delete from "Cart"`);
+  sql(`delete from "LoginAttempt"; delete from "CartItem"; delete from "Cart"; delete from "NewsletterSubscriber"`);
   const browser = await chromium.launch(LAUNCH);
   let ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   let p = await ctx.newPage();
 
-  // --- Accueil -------------------------------------------------------------------
+  // --- En-tête & accueil -------------------------------------------------------------
   await p.goto(B + "/");
-  const home = await p.textContent("main");
-  check("Accueil : hero + nouveautés + promotions + engagement", ["L'essentiel", "Nouveautés", "Promotions", "Notre engagement"].every((t) => home.includes(t)));
-  check("En-tête : panier (0)", (await p.getByTestId("cart-button").textContent()).includes("(0)"));
+  const header = await p.locator("header").textContent();
+  check("Barre d'annonce « LIVRAISON OFFERTE DÈS 3 ARTICLES »", (await p.textContent("body")).includes("LIVRAISON OFFERTE DÈS 3 ARTICLES"));
+  check("Lien WhatsApp wa.me cliquable", (await p.locator("header a[href^='https://wa.me/']").count()) >= 1 && header.includes("Contactez-nous sur WhatsApp"));
+  check("Icône Instagram", (await p.locator("header a[aria-label='Instagram']").count()) === 1);
+  check("Logo MBE StylishDress dans l'en-tête", (await p.locator("header img[alt='MBE StylishDress']").count()) >= 1);
+  const menu = ["Tous les produits", "Pulls", "Chemises", "Pantalons", "Vestes / Bombers", "Survêtements & Ensembles", "Polos", "Shorts", "Tee-shirts"];
+  const nav = await p.locator("header nav[aria-label='Catégories']").textContent();
+  check("Menu : 9 entrées dans l'ordre", menu.every((m) => nav.includes(m)) && nav.indexOf("Pulls") < nav.indexOf("Tee-shirts"));
+  check("Icônes recherche / compte / panier", (await p.locator("header [aria-label='Rechercher']").count()) === 1 && (await p.getByTestId("cart-button").count()) === 1);
+  check("Prix en DH", (await p.textContent("main")).includes(" DH"));
 
-  // --- Catalogue -----------------------------------------------------------------
+  // --- Catalogue -----------------------------------------------------------------------
+  await p.goto(B + "/homme");
+  const visible = Number(sql(`select count(*) from "Product" where active and "deletedAt" is null`));
+  check("Tous les produits = base", (await p.textContent("main")).includes(`${visible} article`), visible);
+  check("Badge « Épuisé » sur l'article en rupture", (await p.locator("main a[href='/produit/short-cargo']").textContent()).includes("Épuisé"));
+  await p.getByRole("link", { name: "Pulls" }).first().click();
+  await p.waitForURL(B + "/homme/pulls");
+  check("Catégorie Pulls : 3 articles", (await cards(p).count()) === 3);
   await p.goto(B + "/femme");
-  const femmeDb = Number(sql(`select count(*) from "Product" p join "Category" c on c.id=p."categoryId" where ${VISIBLE} and c.gender in ('FEMME','UNISEXE')`));
-  check("Femme : nombre d'articles = base", (await p.textContent("main")).includes(`${femmeDb} article`), femmeDb);
-  await p.getByRole("link", { name: "Robes" }).first().click();
-  await p.waitForURL(B + "/femme/robes");
-  check("Catégorie /femme/robes : 4 robes", (await cards(p).count()) === 4);
+  check("/femme redirige vers la collection", p.url() === B + "/homme", p.url());
 
-  await p.goto(B + "/femme");
-  await p.getByRole("button", { name: /Filtrer/ }).click();
-  await p.getByRole("dialog").getByRole("button", { name: "XS", exact: true }).click();
-  await p.getByRole("dialog").getByRole("button", { name: "Appliquer" }).click();
-  await p.waitForURL(/taille=XS/);
-  await p.waitForLoadState("load");
-  const xsDb = Number(sql(`select count(*) from "Product" p join "Category" c on c.id=p."categoryId" where ${VISIBLE} and c.gender in ('FEMME','UNISEXE') and exists (select 1 from "ProductVariant" v where v."productId"=p.id and v.size='XS' and v.stock>0)`));
-  await p.waitForFunction((n) => document.querySelector("main")?.textContent?.includes(`${n} article`), xsDb).catch(() => {});
-  check("Filtre taille XS = base", (await p.textContent("main")).includes(`${xsDb} article`), xsDb);
-  check("Bouton Filtrer : 1 filtre actif", (await p.getByRole("button", { name: /Filtrer/ }).textContent()).includes("(1)"));
-
-  await p.goto(B + "/homme?tri=prix-asc");
-  const prices = await p.locator("main a[href^='/produit/'] h3 + span").evaluateAll((els) => els.map((e) => e.querySelector(".text-accent")?.textContent || e.textContent));
-  const nums = prices.map(mad);
-  check("Tri prix croissant (prix promo inclus)", nums.length > 3 && nums.every((n, i) => i === 0 || n >= nums[i - 1]), nums.join(","));
-
-  await p.goto(B + "/promotions");
-  const promoCount = await cards(p).count();
-  check("Promotions : uniquement des articles remisés", promoCount > 0 && (await p.locator("main a[href^='/produit/'] s").count()) === promoCount);
-
-  await p.goto(B + "/recherche?q=lin");
-  check("Recherche « lin »", (await p.textContent("main")).includes("Robe Chemise Ceinturée"));
-  await p.goto(B + "/femme?prixMin=300&prixMax=400");
-  const ranged = (await p.locator("main a[href^='/produit/'] h3 + span").evaluateAll((els) => els.map((e) => e.querySelector(".text-accent")?.textContent || e.textContent))).map(mad);
-  check("Filtre prix 300–400 MAD", ranged.length > 0 && ranged.every((n) => n >= 300 && n <= 400), ranged.join(","));
-
-  // --- Fiche produit -------------------------------------------------------------
-  const [slug, color, outSize] = sql(`select p.slug||'|'||v.color||'|'||v.size from "ProductVariant" v join "Product" p on p.id=v."productId" where v.stock=0 and ${VISIBLE} and exists (select 1 from "ProductVariant" w where w."productId"=p.id and w.color=v.color and w.stock>1) limit 1`).split("|");
-  await p.goto(`${B}/produit/${slug}?couleur=${encodeURIComponent(color)}`);
-  check("Fiche : taille épuisée désactivée", await p.getByRole("button", { name: `Taille ${outSize} (épuisée)` }).isDisabled());
+  // --- Fiche produit ----------------------------------------------------------------------
+  await p.goto(B + PRODUCT);
+  const info = await p.textContent("main");
+  check("Titre « Pull torsadé demi-zip »", (await p.locator("h1").textContent()).trim() === "Pull torsadé demi-zip");
+  check("Prix 289,00 DH et prix barré 579,00 DH", info.includes("289,00 DH") && (await p.locator("main s").first().textContent()).includes("579,00 DH"));
+  check("Badge « Promotion »", info.includes("Promotion"));
+  const colors = ["Bleu marine", "Camel", "Blanc cassé", "Vert royal", "Bordeaux", "Bleu jean", "Marron chocolat", "Tabac", "Beige clair"];
+  check("9 couleurs en pastilles", (await Promise.all(colors.map((c) => p.locator(`button[aria-label^="${c}"]`).count()))).every((n) => n === 1));
+  check("Tailles S M L XL 2XL", (await p.locator("button[aria-label^='Taille ']").allTextContents()).join(",") === "S,M,L,XL,2XL");
+  check("7 photos (miniatures)", (await p.locator("ul[aria-label='Miniatures'] li").count()) === 7);
+  check("Couleur par défaut = photo affichée (Bleu marine)", (await p.getByTestId("main-image").getAttribute("alt")).endsWith("Bleu marine"));
+  await p.locator('button[aria-label^="Camel"]').click();
+  check("Changer de couleur change la photo principale", (await p.getByTestId("main-image").getAttribute("alt")).endsWith("Camel"));
+  const [outColor, outSize] = sql(`select v.color||'|'||v.size from "ProductVariant" v join "Product" p on p.id=v."productId" where p.slug='pull-torsade-demi-zip' and v.stock=0 and exists (select 1 from "ProductVariant" w where w."productId"=p.id and w.color=v.color and w.stock>0) limit 1`).split("|");
+  await p.locator(`button[aria-label^="${outColor}"]`).click();
+  check("Variante indisponible barrée et désactivée", await p.getByRole("button", { name: `Taille ${label(outSize)} (indisponible)` }).isDisabled());
+  check("Quantité « (0 dans le panier) »", (await p.getByTestId("in-cart").textContent()).includes("(0 dans le panier)"));
   await p.getByTestId("add-to-cart").click();
-  check("Fiche : taille obligatoire", await p.getByText("Choisissez une taille.").isVisible());
-  const okSize = sql(`select v.size from "ProductVariant" v join "Product" p on p.id=v."productId" where p.slug='${slug}' and v.color='${color}' and v.stock>1 limit 1`);
-  await p.getByRole("button", { name: `Taille ${okSize}`, exact: true }).click();
-  await p.getByTestId("add-to-cart").click();
-  const drawer = p.getByRole("dialog");
-  await drawer.waitFor();
-  check("Ajout : le mini-panier s'ouvre", (await drawer.textContent()).includes("Panier (1)"));
-  check("Mini-panier : bouton « Commander »", (await drawer.getByRole("link", { name: "Commander" }).getAttribute("href")) === "/commande");
-  await p.keyboard.press("Escape");
-  await p.getByTestId("add-to-cart").click();
-  await drawer.waitFor();
-  await p.waitForFunction(() => document.querySelector("[role=dialog]")?.textContent?.includes("Panier (2)"));
-  check("Même article ajouté 2 fois → quantité 2", (await drawer.textContent()).includes("Panier (2)"));
-  await p.keyboard.press("Escape");
-  check("En-tête : compteur à jour", (await p.getByTestId("cart-button").textContent()).includes("(2)"));
-  const json = await p.locator("script[type='application/ld+json']").textContent();
-  check("Fiche : données structurées Product (MAD)", JSON.parse(json).offers.priceCurrency === "MAD");
-
-  // --- Panier --------------------------------------------------------------------
-  await p.goto(B + "/panier");
-  const unit = Number(sql(`select coalesce("salePrice", price) from "Product" where slug='${slug}'`));
-  const fee = Number(sql(`select "shippingFee" from "Setting"`));
-  const threshold = Number(sql(`select "freeShippingThreshold" from "Setting"`));
-  const expect = (sub, disc = 0) => sub - disc + (sub - disc >= threshold ? 0 : fee);
-  let total = mad(await p.getByTestId("cart-total").textContent()) * 100;
-  check("Panier : total = 2 × prix + livraison", Math.round(total) === expect(2 * unit), `${total} vs ${expect(2 * unit)}`);
+  check("Taille obligatoire", await p.getByText("Veuillez choisir une taille.").isVisible());
+  const [okColor, okSize] = sql(`select v.color||'|'||v.size from "ProductVariant" v join "Product" p on p.id=v."productId" where p.slug='pull-torsade-demi-zip' and v.stock>=5 limit 1`).split("|");
+  await p.locator(`button[aria-label^="${okColor}"]`).click();
+  await p.getByRole("button", { name: `Taille ${label(okSize)}`, exact: true }).click();
   await p.getByRole("button", { name: "Augmenter la quantité" }).click();
-  await p.waitForFunction(() => document.querySelector("h1")?.textContent?.includes("(3)"));
-  check("Panier : + quantité", (await p.textContent("h1")).includes("(3)"));
-  await p.fill("input[autocomplete=off]", "faux");
-  await p.getByRole("button", { name: "Appliquer" }).click();
-  check("Code inexistant refusé", await toast(p, "n'existe pas"));
+  await p.getByTestId("add-to-cart").click();
+  const dlg = p.getByRole("dialog");
+  await dlg.waitFor();
+  const dtext = await dlg.textContent();
+  check("Pop-up « Article ajouté au panier »", dtext.includes("Article ajouté au panier") && dtext.includes("Quantité : 2"));
+  check("Pop-up : Voir le panier / Procéder au paiement / Continuer les achats",
+    (await dlg.getByRole("link", { name: /Voir le panier/ }).getAttribute("href")) === "/panier" &&
+    (await dlg.getByRole("link", { name: "Procéder au paiement" }).getAttribute("href")) === "/commande" &&
+    (await dlg.getByRole("button", { name: "Continuer les achats" }).count()) === 1);
+  await dlg.getByRole("button", { name: "Continuer les achats" }).click();
+  await p.waitForFunction(() => document.querySelector("[data-testid=in-cart]")?.textContent?.includes("(2 dans le panier)"));
+  check("« (2 dans le panier) » et compteur d'en-tête", (await p.getByTestId("cart-button").getAttribute("aria-label")).includes("2 articles"));
+  check("Encadré packaging spécial", (await p.textContent("main")).includes("Nous proposons un packaging spécial sur demande. Choisissez-le et confirmez-le lors de votre commande."));
+  await p.getByRole("button", { name: "Partager" }).click();
+  check("Partager → « Copier le lien »", (await p.getByRole("button", { name: /Copier le lien/ }).count()) === 1 && (await p.getByLabel("Lien du produit").inputValue()).includes(PRODUCT));
+
+  // --- Panier : livraison offerte dès 3 articles, code promo ----------------------------------
+  await p.goto(B + "/panier");
+  check("2 articles : il manque 1 article pour la livraison offerte", (await p.textContent("main")).includes("Plus que 1 article pour la livraison offerte"));
+  const fee = Number(sql(`select "shippingFee" from "Setting"`)) / 100;
+  check("2 articles : livraison payante", (await p.textContent("main")).includes(`${fee.toFixed(2).replace(".", ",")} DH`));
+  await p.getByRole("button", { name: "Augmenter la quantité" }).click();
+  await p.waitForFunction(() => document.body.textContent.includes("Livraison offerte"));
+  check("3 articles : livraison offerte", (await p.textContent("main")).includes("Offerte"));
+  check("Total = 3 × 289,00 DH", (await p.getByTestId("cart-total").textContent()).includes("867,00 DH"));
   await p.fill("input[autocomplete=off]", "bienvenue10");
   await p.getByRole("button", { name: "Appliquer" }).click();
-  check("Code BIENVENUE10 appliqué", await toast(p, "BIENVENUE10 appliqué"));
-  await p.waitForFunction(() => document.body.textContent.includes("Remise (BIENVENUE10)"));
-  total = Math.round(mad(await p.getByTestId("cart-total").textContent()) * 100);
-  const disc = Math.round((3 * unit * 10) / 100);
-  check("Remise -10 % et total recalculés", total === expect(3 * unit, disc), `${total} vs ${expect(3 * unit, disc)}`);
+  check("Code promo appliqué", await toast(p, "BIENVENUE10 appliqué"));
   await p.reload();
-  check("Panier persistant après rechargement", (await p.textContent("h1")).includes("(3)") && (await p.textContent("main")).includes("BIENVENUE10"));
-  await p.getByRole("button", { name: "Retirer", exact: true }).first().click();
-  await p.waitForFunction(() => document.body.textContent.includes("Votre panier est vide"));
-  check("Retirer : panier vide", true);
+  check("Panier persistant", (await p.getByTestId("cart-button").getAttribute("aria-label")).includes("3 articles"));
+
+  // --- Commander maintenant -------------------------------------------------------------------
+  await p.goto(B + PRODUCT);
+  await p.locator(`button[aria-label^="${okColor}"]`).click();
+  await p.getByRole("button", { name: `Taille ${label(okSize)}`, exact: true }).click();
+  await p.getByTestId("buy-now").click();
+  await p.waitForURL(B + "/commande");
+  check("« Commander maintenant » → page de commande", true);
+
+  // --- Pied de page & newsletter ----------------------------------------------------------------
+  const footer = await p.locator("footer").textContent();
+  check("Lien « Politique de retour et de remboursement »", (await p.locator("footer a[href='/politique-de-retour']").textContent()).includes("Politique de retour et de remboursement"));
+  check("Moyens de paiement + Paiement à la livraison", footer.includes("Moyens de paiement") && footer.includes("Paiement à la livraison"));
+  check("© année, MBE StylishDress", footer.includes(`© ${new Date().getFullYear()}, MBE StylishDress`));
+  await p.fill("#newsletter-email", "newsletter.test@example.com");
+  await p.getByRole("button", { name: "S'inscrire" }).click();
+  await p.getByText("Merci ! Vous êtes inscrit").waitFor({ timeout: 10000 }).catch(() => {});
+  check("Inscription newsletter enregistrée", sql(`select count(*) from "NewsletterSubscriber" where email='newsletter.test@example.com'`) === "1");
   await ctx.close();
 
-  // --- Stock limité --------------------------------------------------------------
-  ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  // --- Fusion du panier invité à la connexion ----------------------------------------------------
+  ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   p = await ctx.newPage();
-  const [lSlug, lColor, lSize, lId] = sql(`select p.slug||'|'||v.color||'|'||v.size||'|'||v.id from "ProductVariant" v join "Product" p on p.id=v."productId" where ${VISIBLE} limit 1`).split("|");
-  const oldStock = sql(`select stock from "ProductVariant" where id='${lId}'`);
-  sql(`update "ProductVariant" set stock=1 where id='${lId}'`);
-  await p.goto(`${B}/produit/${lSlug}?couleur=${encodeURIComponent(lColor)}`);
-  await p.getByRole("button", { name: `Taille ${lSize}`, exact: true }).click();
-  check("Stock 1 : « Dernières pièces »", await p.getByText("plus que 1 en stock").isVisible());
+  await p.goto(`${B}${PRODUCT}?couleur=${encodeURIComponent(okColor)}`);
+  await p.getByRole("button", { name: `Taille ${label(okSize)}`, exact: true }).click();
   await p.getByTestId("add-to-cart").click();
   await p.getByRole("dialog").waitFor();
-  await p.keyboard.press("Escape");
-  await p.getByTestId("add-to-cart").click();
-  check("Stock 1 : second ajout refusé", await toast(p, "déjà dans votre panier"));
-  sql(`update "ProductVariant" set stock=${oldStock} where id='${lId}'`);
-
-  // --- Fusion du panier invité à la connexion -------------------------------------
   await p.goto(B + "/connexion");
   await p.fill("input[name=email]", "julien@example.com");
   await p.fill("input[name=password]", "Client123!");
   await p.getByRole("button", { name: "Se connecter" }).click();
   await p.waitForURL(B + "/compte");
-  check("Connexion : panier invité fusionné dans le compte", (await p.getByTestId("cart-button").textContent()).includes("(1)"));
-  check("Fusion : panier rattaché au compte en base", sql(`select count(*) from "Cart" c join "User" u on u.id=c."userId" where u.email='julien@example.com'`) === "1");
+  check("Connexion : panier invité fusionné", (await p.getByTestId("cart-button").getAttribute("aria-label")).includes("1 article"));
   await ctx.close();
 
-  // --- Produit masqué → 404 ---------------------------------------------------------
-  ctx = await browser.newContext();
-  p = await ctx.newPage();
-  const hidden = sql(`select slug from "Product" where active order by "createdAt" limit 1`);
-  sql(`update "Product" set active=false where slug='${hidden}'`);
-  check("Produit désactivé → 404", (await p.goto(`${B}/produit/${hidden}`)).status() === 404);
-  sql(`update "Product" set active=true where slug='${hidden}'`);
-  await ctx.close();
-
-  // --- Mobile ------------------------------------------------------------------------
+  // --- Mobile ---------------------------------------------------------------------------------------
   ctx = await browser.newContext({ ...devices["iPhone 13"] });
   p = await ctx.newPage();
-  await p.goto(B + "/");
+  await p.goto(B + PRODUCT);
+  check("Mobile : compteur de photos « 1 / 7 »", (await p.getByTestId("gallery-counter").textContent()).trim() === "1 / 7");
+  await p.locator("[aria-label='Photos du produit']").evaluate((el) => el.scrollTo({ left: el.clientWidth * 2 }));
+  await p.waitForFunction(() => document.querySelector("[data-testid=gallery-counter]")?.textContent?.trim() === "3 / 7");
+  check("Mobile : carrousel à glisser (3 / 7)", true);
   await p.getByRole("button", { name: "Ouvrir le menu" }).click();
-  const menu = p.getByRole("dialog");
-  check("Mobile : menu avec catégories", (await menu.textContent()).includes("Robes") && (await menu.textContent()).includes("Promotions"));
-  await menu.getByRole("tab", { name: "Homme" }).click();
-  await menu.getByRole("link", { name: "Vestes" }).click();
-  await p.waitForURL(B + "/homme/vestes");
-  check("Mobile : navigation menu → /homme/vestes", true);
-  await cards(p).first().click();
-  await p.waitForURL(/\/produit\//);
-  const btn = p.getByTestId("add-to-cart");
-  const box = await btn.boundingBox();
-  const vh = p.viewportSize().height;
-  check("Mobile : bouton d'ajout visible sans défiler (fixé en bas)", box && box.y + box.height <= vh && box.y + box.height >= vh - 24, JSON.stringify({ box, vh }));
-  await p.locator("button[aria-label^='Taille ']:not([disabled])").first().click();
-  await btn.click();
-  await p.getByRole("dialog").waitFor();
-  // Parcours : fiche → (ajout) → Commander = 1 écran entre la fiche et le paiement
-  await p.getByRole("dialog").getByRole("link", { name: "Commander" }).click();
-  await p.waitForURL(B + "/commande");
-  check("Parcours court : fiche → mini-panier → /commande", true);
+  const mm = p.getByRole("dialog");
+  check("Mobile : menu burger avec catégories", (await mm.textContent()).includes("Survêtements & Ensembles"));
+  await mm.getByRole("link", { name: "Polos" }).click();
+  await p.waitForURL(B + "/homme/polos");
+  check("Mobile : navigation → Polos", (await cards(p).count()) === 2);
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  check("Mobile : pas de débordement horizontal", !overflow);
   await ctx.close();
 
   await browser.close();

@@ -32,6 +32,8 @@ export const checkoutSchema = z.object({
     .regex(/^[A-Za-z0-9 -]{3,10}$/, { error: "Code postal invalide." }),
   country: z.enum(SHIPPING_COUNTRIES, { error: "Pays de livraison non pris en charge." }),
   saveAddress: z.boolean().default(false),
+  paymentMethod: z.enum(["CARTE", "LIVRAISON"], { error: "Choisissez un mode de paiement." }),
+  giftPackaging: z.boolean().default(false),
   acceptTerms: z.literal(true, { error: "Veuillez accepter les conditions générales de vente." }),
 });
 export type CheckoutInput = z.input<typeof checkoutSchema>;

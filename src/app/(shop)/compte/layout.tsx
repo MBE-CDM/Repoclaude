@@ -12,7 +12,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
           <p className="eyebrow text-muted-foreground">Mon compte</p>
-          <h1 className="display text-5xl">Bonjour {user.firstName}</h1>
+          <h1 className="text-3xl font-normal md:text-[2.5rem]">Bonjour {user.firstName}</h1>
         </div>
         <LogoutButton />
       </div>

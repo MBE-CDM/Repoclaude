@@ -26,7 +26,7 @@ export function SearchBox({ initial = "", autoFocus = true }: { initial?: string
         defaultValue={initial}
         autoFocus={autoFocus}
         placeholder="Rechercher"
-        className="h-16 w-full border-0 border-b border-foreground bg-transparent pr-12 font-display text-3xl font-light placeholder:text-muted-foreground/60 focus-visible:outline-none md:text-4xl"
+        className="font-text-2xl h-16 w-full border-0 border-b border-foreground bg-transparent pr-12 font-light font-normal placeholder:text-muted-foreground/60 focus-visible:outline-none md:text-4xl"
       />
       <button
         type="submit"

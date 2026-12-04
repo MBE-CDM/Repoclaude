@@ -14,8 +14,9 @@ const manifest = JSON.parse(
 ).collection;
 const locations = new Set<string>();
 for (const p of COLLECTION)
-  for (const ph of p.photos) {
-    const loc = manifest[ph.cat]?.[ph.index]?.downloadLocation;
+  for (const c of p.colors) {
+    if (!c.photo) continue;
+    const loc = manifest[c.photo.cat]?.[c.photo.index]?.downloadLocation;
     if (loc) locations.add(loc);
   }
 let ok = 0;

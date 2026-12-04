@@ -7,10 +7,15 @@ import { toast } from "sonner";
 import { type CartActionResult } from "@/features/cart/actions";
 import { type CartView } from "@/features/cart/types";
 
+/** Article qui vient d'être ajouté (affiché dans la pop-up de confirmation). */
+export type AddedItem = { name: string; image: string | null; details: string; quantity: number };
+
 type CartContextValue = {
   cart: CartView;
   open: boolean;
   setOpen: (open: boolean) => void;
+  added: AddedItem | null;
+  showAdded: (item: AddedItem) => void;
   pending: boolean;
   /** Exécute une action panier, met à jour l'état et affiche les messages. */
   run: (
@@ -32,6 +37,11 @@ export function CartProvider({
   const [cart, setCart] = React.useState(initialCart);
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
+  const [added, setAdded] = React.useState<AddedItem | null>(null);
+  const showAdded = React.useCallback((item: AddedItem) => {
+    setAdded(item);
+    setOpen(true);
+  }, []);
 
   // Le serveur reste la source de vérité : on se resynchronise après navigation
   React.useEffect(() => setCart(initialCart), [initialCart]);
@@ -57,7 +67,10 @@ export function CartProvider({
     [router],
   );
 
-  const value = React.useMemo(() => ({ cart, open, setOpen, pending, run }), [cart, open, pending, run]);
+  const value = React.useMemo(
+    () => ({ cart, open, setOpen, pending, run, added, showAdded }),
+    [cart, open, pending, run, added, showAdded],
+  );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 

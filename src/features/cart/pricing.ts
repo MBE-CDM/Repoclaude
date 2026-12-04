@@ -7,19 +7,26 @@ import type { Promotion } from "@prisma/client";
  *
  * Règles :
  *  - remise % : arrondie au centime ; remise fixe : plafonnée au sous-total ;
- *  - livraison offerte si (sous-total - remise) ≥ seuil ;
+ *  - livraison offerte dès N articles (freeShippingMinItems) et/ou si
+ *    (sous-total - remise) ≥ seuil (freeShippingThreshold) — 0 désactive une règle ;
  *  - un code invalide n'est pas appliqué et renvoie un message clair.
  */
 export type PricingLine = { unitPrice: number; quantity: number; available: boolean };
-export type PricingSettings = { shippingFee: number; freeShippingThreshold: number };
+export type PricingSettings = {
+  shippingFee: number;
+  freeShippingThreshold: number;
+  freeShippingMinItems?: number;
+};
 
 export type Totals = {
   subtotal: number;
   discount: number;
   shippingFee: number;
   total: number;
-  /** Reste à dépenser pour la livraison offerte (0 si atteinte). */
+  /** Reste à dépenser pour la livraison offerte (0 si atteinte ou règle désactivée). */
   remainingForFreeShipping: number;
+  /** Articles manquants pour la livraison offerte (0 si atteinte ou règle désactivée). */
+  remainingItemsForFreeShipping: number;
   promoError: string | null;
 };
 
@@ -55,14 +62,20 @@ export function computeTotals(
     }
   }
   const afterDiscount = subtotal - discount;
-  const free = afterDiscount >= settings.freeShippingThreshold;
+  const itemCount = lines.filter((l) => l.available).reduce((s, l) => s + l.quantity, 0);
+  const minItems = settings.freeShippingMinItems ?? 0;
+  const threshold = settings.freeShippingThreshold;
+  const freeByItems = minItems > 0 && itemCount >= minItems;
+  const freeByAmount = threshold > 0 && afterDiscount >= threshold;
+  const free = freeByItems || freeByAmount;
   const shippingFee = subtotal === 0 || free ? 0 : settings.shippingFee;
   return {
     subtotal,
     discount,
     shippingFee,
     total: afterDiscount + shippingFee,
-    remainingForFreeShipping: subtotal === 0 || free ? 0 : settings.freeShippingThreshold - afterDiscount,
+    remainingForFreeShipping: subtotal === 0 || free || threshold <= 0 ? 0 : threshold - afterDiscount,
+    remainingItemsForFreeShipping: subtotal === 0 || free || minItems <= 0 ? 0 : minItems - itemCount,
     promoError,
   };
 }

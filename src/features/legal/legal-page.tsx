@@ -15,10 +15,10 @@ export function LegalPage({
   return (
     <article className="container max-w-3xl py-14 md:py-20">
       <header className="mb-12 space-y-3">
-        <h1 className="display text-5xl md:text-6xl">{title}</h1>
+        <h1 className="text-3xl font-normal md:text-[2.5rem]">{title}</h1>
         {updated && <p className="eyebrow text-muted-foreground">Mise à jour : {updated}</p>}
       </header>
-      <div className="space-y-8 text-sm leading-relaxed text-muted-foreground [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mb-3 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:text-foreground [&_li]:ml-5 [&_li]:list-disc [&_strong]:font-normal [&_strong]:text-foreground [&_ul]:space-y-1">
+      <div className="space-y-8 text-sm leading-relaxed text-muted-foreground [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-medium [&_h2]:text-foreground [&_li]:ml-5 [&_li]:list-disc [&_strong]:font-normal [&_strong]:text-foreground [&_ul]:space-y-1">
         {children}
       </div>
     </article>

@@ -14,8 +14,10 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").repl
 export async function POST(request: Request) {
   if (!isSimulator()) return new Response("Simulateur désactivé", { status: 404 });
   const form = Object.fromEntries([...(await request.formData()).entries()].map(([k, v]) => [k, String(v)]));
-  const { HASH: _h, outcome, ...sent } = form;
-  const approved = outcome === "approved";
+  const { HASH: _h, outcome, otp, ...sent } = form;
+  // 3D Secure simulé : code à 6 chiffres, « 000000 » = échec d'authentification
+  const otpOk = otp === undefined || (/^\d{6}$/.test(otp) && otp !== "000000");
+  const approved = outcome === "approved" && otpOk;
   const params: Record<string, string> = {
     ...sent,
     Response: approved ? "Approved" : "Declined",
@@ -23,7 +25,7 @@ export async function POST(request: Request) {
     ErrMsg: approved ? "" : "Transaction refusée (simulation)",
     TransId: `SIM${crypto.randomBytes(5).toString("hex").toUpperCase()}`,
     AuthCode: approved ? "123456" : "",
-    mdStatus: "1",
+    mdStatus: otpOk ? "1" : "0",
   };
   params.HASH = cmiHash(params, process.env.CMI_STORE_KEY ?? "");
 

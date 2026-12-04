@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { getOrderFromLink } from "@/features/checkout/order-access";
 import { RetryPaymentButton } from "@/features/checkout/retry-button";
+import { cmiStoreType } from "@/features/payment";
 import { formatPrice } from "@/lib/money";
 
 export const metadata = { title: "Paiement non abouti", robots: { index: false } };
@@ -25,15 +26,16 @@ export default async function FailurePage({ searchParams }: { searchParams: { n?
           : "Cette commande a été annulée (article devenu indisponible). Aucun montant n'a été débité."}
       </p>
       <p className="eyebrow">Commande {order.number}</p>
-      <div className="flex flex-wrap justify-center gap-3">
+      <div className="flex flex-col items-center gap-3">
         {canRetry && (
           <RetryPaymentButton
             number={order.number}
             token={searchParams.t!}
             label={`Réessayer · ${formatPrice(order.total)}`}
+            cardForm={cmiStoreType() === "3D_PAY"}
           />
         )}
-        <Button asChild variant="outline" size="lg">
+        <Button asChild variant="outline" size="lg" className="w-full max-w-md">
           <Link href="/panier">Retour au panier</Link>
         </Button>
       </div>

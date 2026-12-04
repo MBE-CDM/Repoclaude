@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { CheckoutForm } from "@/features/checkout/checkout-form";
 import { getCartView } from "@/features/cart/server";
+import { cmiStoreType } from "@/features/payment";
 import { getSettings } from "@/features/settings/queries";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
@@ -39,6 +40,7 @@ export default async function CheckoutPage() {
           country: a?.country ?? "MA",
           loggedIn: !!account,
           cashOnDelivery: (await getSettings()).cashOnDelivery,
+          cardForm: cmiStoreType() === "3D_PAY",
         }}
       />
     </div>

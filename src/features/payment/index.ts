@@ -18,6 +18,14 @@ export function siteUrl(): string {
   );
 }
 
+/**
+ * Modèle CMI : "3D_PAY" (défaut) = formulaire carte sur notre site, envoyé
+ * directement au CMI ; "3D_PAY_HOSTING" = page de paiement hébergée par le CMI.
+ * Le modèle doit être activé par le CMI sur le compte marchand.
+ */
+export const cmiStoreType = (): "3D_PAY" | "3D_PAY_HOSTING" =>
+  process.env.CMI_STORE_TYPE === "3D_PAY_HOSTING" ? "3D_PAY_HOSTING" : "3D_PAY";
+
 export function getGateway(): PaymentGateway {
   const clientId = process.env.CMI_CLIENT_ID;
   const storeKey = process.env.CMI_STORE_KEY;
@@ -27,5 +35,5 @@ export function getGateway(): PaymentGateway {
     : isTestMode()
       ? (process.env.CMI_GATEWAY_URL_TEST ?? "https://testpayment.cmi.co.ma/fim/est3Dgate")
       : (process.env.CMI_GATEWAY_URL_PROD ?? "https://payment.cmi.co.ma/fim/est3Dgate");
-  return createCmiGateway({ clientId, storeKey, gatewayUrl });
+  return createCmiGateway({ clientId, storeKey, gatewayUrl, storeType: cmiStoreType() });
 }

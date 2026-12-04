@@ -3,8 +3,11 @@ import crypto from "node:crypto";
 import type { CallbackResult, PaymentGateway, PaymentRequest, RedirectForm } from "@/features/payment/types";
 
 /**
- * Passerelle CMI (Centre Monétique Interbancaire) — mode « 3D_PAY_HOSTING » :
- * le client est redirigé vers la page de paiement CMI (3D Secure géré par la banque).
+ * Passerelle CMI (Centre Monétique Interbancaire), deux modèles :
+ *  - « 3D_PAY » : formulaire carte sur notre page de commande, envoyé par le
+ *    navigateur DIRECTEMENT au CMI (jamais à notre serveur), puis 3D Secure ;
+ *  - « 3D_PAY_HOSTING » : le client saisit sa carte sur la page hébergée du CMI.
+ * Les champs carte ne font pas partie de la signature (inconnus du serveur).
  *
  * Signature « ver3 » : paramètres triés par nom (ordre naturel, insensible à la
  * casse), hors `hash` et `encoding` ; chaque valeur échappée (\ → \\, | → \|),
@@ -57,6 +60,7 @@ export function createCmiGateway(config: {
   clientId: string;
   storeKey: string;
   gatewayUrl: string;
+  storeType: "3D_PAY" | "3D_PAY_HOSTING";
 }): PaymentGateway {
   return {
     id: "CMI",
@@ -72,7 +76,7 @@ export function createCmiGateway(config: {
         callbackUrl: req.callbackUrl,
         shopurl: req.shopUrl,
         TranType: "PreAuth",
-        storetype: "3D_PAY_HOSTING",
+        storetype: config.storeType,
         hashAlgorithm: "ver3",
         lang: "fr",
         rnd: crypto.randomBytes(10).toString("hex"),
@@ -88,7 +92,7 @@ export function createCmiGateway(config: {
         BillToCountry: req.address.country,
       };
       fields.HASH = cmiHash(fields, config.storeKey);
-      return { url: config.gatewayUrl, fields };
+      return { url: config.gatewayUrl, fields, collectsCard: config.storeType === "3D_PAY" };
     },
 
     parseCallback(params: Record<string, string>): CallbackResult {

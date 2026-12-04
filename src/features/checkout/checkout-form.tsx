@@ -18,6 +18,7 @@ import { useCart } from "@/features/cart/cart-context";
 import { placeOrderAction } from "@/features/checkout/actions";
 import { COUNTRY_OPTIONS } from "@/features/checkout/countries";
 import { redirectToGateway } from "@/features/checkout/redirect-to-gateway";
+import { CardForm, useCardForm } from "@/features/payment/card-form";
 import { formatPrice, vatFromTTC } from "@/lib/money";
 
 export type CheckoutDefaults = {
@@ -31,6 +32,8 @@ export type CheckoutDefaults = {
   country: string;
   loggedIn: boolean;
   cashOnDelivery: boolean;
+  /** Formulaire carte sur la page (modèle CMI 3D_PAY) plutôt que page hébergée. */
+  cardForm: boolean;
 };
 
 /** Page de commande unique : coordonnées, livraison, paiement, récapitulatif. */
@@ -42,11 +45,16 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
   const [errors, setErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [message, setMessage] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const cardState = useCardForm();
+  const onSiteCard = method === "CARTE" && defaults.cardForm;
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const get = (k: string) => String(fd.get(k) ?? "");
+    // Carte vérifiée AVANT de créer la commande (numéro, date, CVV).
+    const cardFields = onSiteCard ? cardState.validate() : {};
+    if (!cardFields) return;
     setSubmitting(true);
     setMessage(null);
     try {
@@ -74,7 +82,8 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
         return;
       }
       // le bouton reste en chargement pendant la redirection
-      if (result.data.kind === "gateway") redirectToGateway(result.data.form);
+      if (result.data.kind === "gateway")
+        redirectToGateway(result.data.form, result.data.form.collectsCard ? cardFields : {});
       else window.location.assign(result.data.url); // rechargement complet : panier vidé partout
     } catch {
       toast.error("Connexion interrompue. Réessayez.");
@@ -208,7 +217,7 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
                 value: "CARTE" as const,
                 icon: CreditCard,
                 title: "Carte bancaire",
-                hint: "Visa, Mastercard, cartes marocaines — paiement sécurisé 3D Secure (CMI).",
+                hint: "Visa, Mastercard, cartes marocaines (CMI) — paiement sécurisé 3D Secure.",
               },
             ].map((m) => (
               <label
@@ -233,6 +242,7 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
               </label>
             ))}
           </div>
+          {onSiteCard && <CardForm state={cardState} />}
           <label className="flex cursor-pointer items-start gap-3 border border-foreground/20 p-4">
             <input type="checkbox" name="giftPackaging" className="checkbox mt-1" />
             <Gift className="mt-0.5 size-5 shrink-0 stroke-[1.25]" aria-hidden />
@@ -328,9 +338,9 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
         <p
           className={`text-xs leading-relaxed text-muted-foreground ${method === "LIVRAISON" ? "hidden" : ""}`}
         >
-          Vous allez être redirigé vers la page sécurisée du Centre Monétique Interbancaire (CMI). Vos données
-          bancaires sont saisies uniquement chez la banque (3D Secure) et ne sont jamais transmises à notre
-          boutique. Visa, Mastercard et cartes marocaines.
+          {defaults.cardForm
+            ? "Après validation, votre banque vous demandera de confirmer le paiement (3D Secure). Le montant n'est débité qu'une fois la commande validée."
+            : "Vous allez être redirigé vers la page sécurisée du Centre Monétique Interbancaire (CMI). Vos données bancaires sont saisies uniquement chez la banque (3D Secure) et ne sont jamais transmises à notre boutique."}
         </p>
       </aside>
     </form>

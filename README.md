@@ -81,7 +81,11 @@ Les règles de prix sont centralisées dans `src/features/cart/pricing.ts` (`npx
 4. Retour navigateur → `/commande/confirmation` ou `/commande/echec` (bouton « Réessayer »), liens signés.
 
 Variables : `CMI_CLIENT_ID`, `CMI_STORE_KEY`, `CMI_TEST_MODE` (sandbox), `SITE_URL` (URL publique pour les retours CMI).
-En développement, `CMI_SIMULATOR="true"` remplace la page CMI par un simulateur local (succès / refus).
+Formulaire carte sur la page de commande (`CMI_STORE_TYPE="3D_PAY"`, par défaut) : les données de carte
+partent directement au CMI, jamais à notre serveur. `CMI_STORE_TYPE="3D_PAY_HOSTING"` redirige vers la page CMI.
+En développement, `CMI_SIMULATOR="true"` remplace le CMI par un simulateur local avec étape 3D Secure
+(carte `4111 1111 1111 1111`, code `123456` ; carte `4000 0000 0000 0002` = refus ; code `000000` = échec).
+Mise en service réelle au Maroc : voir [docs/paiement-maroc.md](docs/paiement-maroc.md).
 Code isolé dans `src/features/payment/` (interface `PaymentGateway`) pour ajouter une autre passerelle.
 
 ## Boutique homme — style et parcours

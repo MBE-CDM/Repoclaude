@@ -28,8 +28,21 @@ async function addAndCheckout(p, slug, color, size, qty = 1) {
   await p.getByRole("dialog").getByRole("link", { name: "Procéder au paiement" }).click();
   await p.waitForURL(B + "/commande");
 }
-async function payByCard(p) {
+const TEST_CARD = "4111111111111111";
+async function fillCard(p, number = TEST_CARD) {
+  await p.fill("#card-number", number);
+  await p.fill("#card-expiry", "1230");
+  await p.fill("#card-cvc", "123");
+  await p.fill("#card-holder", "Invite Test");
+}
+async function payByCard(p, number) {
   await p.getByText("Carte bancaire", { exact: true }).click();
+  await fillCard(p, number);
+}
+/** Étape 3D Secure du simulateur : code à 6 chiffres (000000 = échec). */
+async function approve3ds(p, otp = "123456") {
+  await p.fill("#otp", otp);
+  await p.getByRole("button", { name: "Valider" }).click();
 }
 async function fillCheckout(p) {
   await p.fill("input[name=email]", "invite.test@example.com");
@@ -54,14 +67,26 @@ async function fillCheckout(p) {
   check("Validation : champs obligatoires + CGV", await p.getByText("Veuillez accepter les conditions générales de vente.").waitFor({ timeout: 10000 }).then(() => true, () => false));
   await fillCheckout(p);
   await p.getByLabel(/J'accepte les conditions/).check();
-  await payByCard(p);
+  await p.getByText("Carte bancaire", { exact: true }).click();
+  check("Formulaire carte affiché", await p.getByTestId("card-form").isVisible());
+  const ordersBefore = sql(`select count(*) from "Order"`);
+  await p.fill("#card-number", "4111111111111112");
+  await p.getByTestId("pay-button").click();
+  check("Carte : numéro invalide refusé sans créer de commande", (await p.getByText("Numéro de carte invalide.").isVisible()) && sql(`select count(*) from "Order"`) === ordersBefore);
+  check("Carte : numéro formaté + marque détectée", (await p.inputValue("#card-number")) === "4111 1111 1111 1112" && (await p.getByTestId("card-form").textContent()).includes("VISA"));
+  check("Champs carte sans attribut name", await p.evaluate(() => ["card-number", "card-expiry", "card-cvc", "card-holder"].every((id) => !document.getElementById(id).hasAttribute("name"))));
+  await fillCard(p);
+  const leaked = [];
+  p.on("request", (r) => { if (!r.url().includes("/api/paiement/simulateur") && (r.postData() ?? "").includes(TEST_CARD)) leaked.push(r.url()); });
   check("Bouton « Payer X DH » = total serveur", (await p.getByTestId("pay-button").textContent()).includes(((2 * price + 3000) / 100).toFixed(2).replace(".", ",") + " DH"));
   await p.getByTestId("pay-button").click();
   await p.waitForURL(/\/api\/paiement\/simulateur/);
+  check("Numéro de carte jamais envoyé à notre serveur (uniquement à la banque)", leaked.length === 0, leaked.join(", "));
+  check("Étape 3D Secure affichée, carte masquée", (await p.textContent("body")).includes("•••• 1111") && !(await p.content()).includes(TEST_CARD));
   const orderNumber = sql(`select number from "Order" where email='invite.test@example.com' order by "createdAt" desc limit 1`);
   check("Commande créée EN_ATTENTE avant paiement", sql(`select status from "Order" where number='${orderNumber}'`) === "EN_ATTENTE");
   check("Prix figés et total recalculé serveur", sql(`select total||'/'||(select "unitPrice" from "OrderItem" where "orderId"=o.id limit 1) from "Order" o where number='${orderNumber}'`) === `${2 * price + 3000}/${price}`);
-  await p.getByRole("button", { name: "Simuler un paiement accepté" }).click();
+  await approve3ds(p);
   await p.waitForURL(/\/commande\/confirmation/);
   check("Page succès avec numéro de commande", (await p.getByTestId("order-number").textContent()) === orderNumber);
   check("Commande PAYEE", sql(`select status from "Order" where number='${orderNumber}'`) === "PAYEE");
@@ -91,18 +116,39 @@ async function fillCheckout(p) {
   await payByCard(p);
   await p.getByTestId("pay-button").click();
   await p.waitForURL(/simulateur/);
-  await p.getByRole("button", { name: "Simuler un refus" }).click();
+  await p.getByRole("button", { name: "Annuler le paiement" }).click();
   await p.waitForURL(/\/commande\/echec/);
   const n2 = new URL(p.url()).searchParams.get("n");
   check("Refus : page échec, commande toujours EN_ATTENTE, stock intact", sql(`select status from "Order" where number='${n2}'`) === "EN_ATTENTE" && Number(sql(`select stock from "ProductVariant" where id='${vid}'`)) === Number(stock) - 2);
   check("Refus : panier conservé", (await p.getByTestId("cart-button").getAttribute("aria-label")).includes("1 article"));
+  await fillCard(p);
   await p.getByRole("button", { name: /Réessayer/ }).click();
   await p.waitForURL(/simulateur/);
-  await p.getByRole("button", { name: "Simuler un paiement accepté" }).click();
+  await approve3ds(p);
   await p.waitForURL(/\/commande\/confirmation/);
   check("Réessai accepté → PAYEE (2 tentatives)", sql(`select o.status||'/'||count(p.id) from "Order" o join "Payment" p on p."orderId"=o.id where o.number='${n2}' group by o.status`) === "PAYEE/2");
   const tok = new URL(p.url()).searchParams.get("t");
   check("Lien de confirmation sans jeton → 404", (await p.goto(`${B}/commande/confirmation?n=${n2}&t=faux`)).status() === 404);
+  await ctx.close();
+
+  // --- Carte de test refusée par la banque + échec 3D Secure ---------------------------
+  ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  p = await ctx.newPage();
+  await addAndCheckout(p, slug, color, size, 1);
+  await fillCheckout(p);
+  await p.getByLabel(/J'accepte les conditions/).check();
+  await payByCard(p, "4000000000000002");
+  await p.getByTestId("pay-button").click();
+  await p.waitForURL(/simulateur/);
+  check("Carte refusée par la banque : message", (await p.textContent("body")).includes("Transaction refusée"));
+  await p.getByRole("button", { name: "Retour à la boutique" }).click();
+  await p.waitForURL(/\/commande\/echec/);
+  await fillCard(p);
+  await p.getByRole("button", { name: /Réessayer/ }).click();
+  await p.waitForURL(/simulateur/);
+  await approve3ds(p, "000000");
+  await p.waitForURL(/\/commande\/echec/);
+  check("Code 3D Secure faux → échec, commande EN_ATTENTE", sql(`select status from "Order" where number='${new URL(p.url()).searchParams.get("n")}'`) === "EN_ATTENTE");
   await ctx.close();
 
   // --- Rupture entre commande et paiement → annulation, pas de capture -----------------
@@ -116,7 +162,7 @@ async function fillCheckout(p) {
   await p.waitForURL(/simulateur/);
   const saved = sql(`select stock from "ProductVariant" where id='${vid}'`);
   sql(`update "ProductVariant" set stock=0 where id='${vid}'`);
-  await p.getByRole("button", { name: "Simuler un paiement accepté" }).click();
+  await approve3ds(p);
   await p.waitForURL(/\/commande\/echec/);
   const n3 = new URL(p.url()).searchParams.get("n");
   check("Rupture au paiement → ANNULEE, stock jamais négatif", sql(`select status from "Order" where number='${n3}'`) === "ANNULEE" && sql(`select stock from "ProductVariant" where id='${vid}'`) === "0");
@@ -142,7 +188,7 @@ async function fillCheckout(p) {
   await payByCard(p);
   await p.getByTestId("pay-button").click();
   await p.waitForURL(/simulateur/);
-  await p.getByRole("button", { name: "Simuler un paiement accepté" }).click();
+  await approve3ds(p);
   await p.waitForURL(/\/commande\/confirmation/);
   const n4 = new URL(p.url()).searchParams.get("n");
   check("Promo : remise enregistrée et usage +1", sql(`select discount from "Order" where number='${n4}'`) === String(Math.round(price / 10)) && Number(sql(`select "usedCount" from "Promotion" where code='BIENVENUE10'`)) === used + 1);

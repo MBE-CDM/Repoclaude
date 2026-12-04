@@ -2,7 +2,8 @@
  * Interface commune des passerelles de paiement.
  * Ajouter une passerelle (Stripe, PayZone…) = implémenter `PaymentGateway`
  * et la déclarer dans `index.ts`. Aucune donnée de carte ne transite par
- * notre serveur : le client saisit sa carte sur la page hébergée de la banque.
+ * notre serveur : soit le client la saisit sur la page hébergée de la banque,
+ * soit il la saisit sur notre page et le navigateur l'envoie directement à la banque.
  */
 export type PaymentRequest = {
   reference: string; // identifiant unique de la tentative (oid)
@@ -18,7 +19,12 @@ export type PaymentRequest = {
 };
 
 /** Formulaire à soumettre automatiquement (POST) vers la page de paiement hébergée. */
-export type RedirectForm = { url: string; fields: Record<string, string> };
+export type RedirectForm = {
+  url: string;
+  fields: Record<string, string>;
+  /** true : le navigateur ajoute les champs carte saisis sur notre page (modèle 3D_PAY). */
+  collectsCard: boolean;
+};
 
 export type CallbackResult = {
   /** Signature valide : la notification vient bien de la banque. */

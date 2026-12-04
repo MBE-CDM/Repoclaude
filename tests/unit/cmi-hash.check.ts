@@ -9,7 +9,7 @@ const plain = ["a", "10.00", "x\\\\y", "600", "A\\|B", "z"].join("|") + "|KEY";
 const expected = crypto.createHash("sha512").update(plain).digest("base64");
 ok("Tri insensible à la casse, échappement | et \\, encoding exclu", cmiHash(params, "KEY") === expected);
 
-const gw = createCmiGateway({ clientId: "600", storeKey: "KEY", gatewayUrl: "https://x" });
+const gw = createCmiGateway({ clientId: "600", storeKey: "KEY", gatewayUrl: "https://x", storeType: "3D_PAY_HOSTING" });
 const form = gw.createRedirect({ reference: "CMD-1-1", amount: 32900, email: "a@b.c", fullName: "A B", address: { line1: "1", city: "C", postalCode: "1", country: "MA" }, okUrl: "o", failUrl: "f", callbackUrl: "c", shopUrl: "s" });
 ok("Montant formaté 329.00 / devise 504", form.fields.amount === "329.00" && form.fields.currency === "504");
 const cb = { ...form.fields, ProcReturnCode: "00", Response: "Approved", TransId: "T1", maskedCreditCard: "4000 00** **** 0002" } as Record<string, string>;

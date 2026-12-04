@@ -7,7 +7,7 @@ import { can, isStaff, type Permission } from "@/lib/auth/permissions";
 
 /**
  * Garde-fous à appeler en tête des pages serveur et des Server Actions.
- * Ils complètent le middleware (défense en profondeur) : une action serveur
+ * Ils protègent chaque page et chaque action serveur (pas de middleware) : une action serveur
  * peut être appelée directement, sans passer par la page qui l'affiche.
  */
 

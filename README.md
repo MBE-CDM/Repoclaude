@@ -45,8 +45,8 @@ Codes promo de test : `BIENVENUE10` (-10 %), `ETE50` (-50 MAD dès 400 MAD).
 | `/admin/utilisateurs`, `/admin/parametres` | ADMIN uniquement                        |
 | Panier, checkout                           | Public (commande en invité possible)    |
 
-- Permissions par rôle : `src/lib/auth/permissions.ts`. Contrôle à deux niveaux : middleware
-  (`src/middleware.ts`) puis `requireStaff()` / `requireUser()` dans chaque page et Server Action.
+- Permissions par rôle : `src/lib/auth/permissions.ts`. Contrôle dans chaque page et Server Action
+  avec `requireStaff()` / `requireUser()` (vérifié en base ; pas de middleware).
 - Mots de passe hachés en bcrypt (coût 12). Sessions JWT dans un cookie httpOnly, resynchronisées
   avec la base toutes les 5 min (un compte désactivé perd l'accès).
 - Limitation des tentatives : 5 échecs / email et 20 / IP par 15 min ; mot de passe oublié limité

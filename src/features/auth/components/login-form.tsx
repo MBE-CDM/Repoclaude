@@ -12,7 +12,7 @@ import { adminLoginAction, loginAction, type FormState } from "@/features/auth/a
 type Props = {
   scope?: "client" | "admin";
   callbackUrl?: string;
-  /** Message initial (ex. erreur passée en paramètre d'URL par le middleware). */
+  /** Message initial (ex. erreur passée en paramètre d'URL). */
   initialMessage?: string | null;
 };
 

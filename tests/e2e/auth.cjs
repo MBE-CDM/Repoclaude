@@ -29,10 +29,10 @@ async function login(page, url, email, password) {
   const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP localhost 127.0.0.1"] });
   const ctx = () => browser.newContext();
 
-  // 1-2 redirections middleware
+  // 1-2 redirections (gardes serveur, sans middleware)
   let c = await ctx(); let p = await c.newPage();
   await p.goto(B + "/compte"); check("/compte non connecté → /connexion", p.url().includes("/connexion?callbackUrl=%2Fcompte"), p.url());
-  await p.goto(B + "/admin/commandes"); check("/admin non connecté → /admin/login", p.url().includes("/admin/login?callbackUrl=%2Fadmin%2Fcommandes"), p.url());
+  await p.goto(B + "/admin/commandes"); check("/admin non connecté → /admin/login", p.url() === B + "/admin/login", p.url());
 
   // 3 mauvais mot de passe
   await login(p, B + "/connexion", "yasmine@example.com", "mauvais123");
@@ -71,7 +71,7 @@ async function login(page, url, email, password) {
   await p.goto(B + "/admin/parametres");
   await p.fill('input[name=email]', "admin@boutique.ma"); await p.fill('input[name=password]', "Admin123!");
   { const b0 = p.url(); await p.click('button[type=submit]'); await settle(p, b0); }
-  check("Admin → retour sur callbackUrl /admin/parametres (404 en attendant l'étape 3)", p.url() === B + "/admin/parametres", p.url());
+  check("Admin connecté → tableau de bord", p.url() === B + "/admin", p.url());
   await c.close();
 
   // 9 open redirect

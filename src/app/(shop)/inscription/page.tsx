@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 
 import { AuthShell } from "@/components/layout/auth-shell";
 import { RegisterForm } from "@/features/auth/components/register-form";
+import { getCurrentUser } from "@/lib/auth/guards";
 import { safeCallbackUrl } from "@/lib/security/request";
 
 export const metadata: Metadata = { title: "Créer un compte", robots: { index: false } };
 
-export default function RegisterPage({ searchParams }: { searchParams: { callbackUrl?: string } }) {
+export default async function RegisterPage({ searchParams }: { searchParams: { callbackUrl?: string } }) {
+  if (await getCurrentUser()) redirect("/compte");
   const callbackUrl = safeCallbackUrl(searchParams.callbackUrl, "/compte");
   return (
     <AuthShell

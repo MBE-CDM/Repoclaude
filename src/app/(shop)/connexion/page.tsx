@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 
 import { AuthShell } from "@/components/layout/auth-shell";
 import { LoginForm } from "@/features/auth/components/login-form";
 import { authErrorMessage } from "@/features/auth/messages";
+import { getCurrentUser } from "@/lib/auth/guards";
 import { safeCallbackUrl } from "@/lib/security/request";
 
 export const metadata: Metadata = { title: "Connexion", robots: { index: false } };
 
 type Props = { searchParams: { callbackUrl?: string; code?: string; error?: string } };
 
-export default function LoginPage({ searchParams }: Props) {
+export default async function LoginPage({ searchParams }: Props) {
+  if (await getCurrentUser()) redirect("/compte");
   const callbackUrl = safeCallbackUrl(searchParams.callbackUrl, "/compte");
   // Erreur éventuellement transmise par Auth.js dans l'URL (?error=...&code=...)
   const initialMessage = searchParams.error ? authErrorMessage(searchParams.code ?? "default") : null;

@@ -1,9 +1,8 @@
 import type { NextAuthConfig } from "next-auth";
 
 /**
- * Configuration Auth.js « edge-safe » : partagée par le middleware (runtime Edge)
- * et par `auth.ts` (runtime Node). Ne doit importer ni Prisma ni bcrypt.
- * La protection des routes elle-même est dans `src/middleware.ts`.
+ * Configuration Auth.js de base (sans Prisma ni bcrypt), complétée dans `auth.ts`.
+ * La protection des routes est faite par chaque page (cf. lib/auth/guards.ts).
  */
 export const authConfig = {
   // Sessions JWT (obligatoire avec le provider Credentials), cookie httpOnly signé.

@@ -12,8 +12,11 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 (async () => {
-  const password = process.env.ADMIN_RESET_PASSWORD;
-  if (!password) return;
+  const raw = process.env.ADMIN_RESET_PASSWORD;
+  if (!raw) return;
+  // Un copier-coller ajoute souvent un espace ou un retour à la ligne invisible.
+  const password = raw.trim();
+  const trimmed = raw.length !== password.length;
   const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@boutique.ma").trim().toLowerCase();
   if (password.length < 10) {
     console.warn("⚠️  ADMIN_RESET_PASSWORD ignoré : 10 caractères minimum.");
@@ -25,8 +28,16 @@ const prisma = new PrismaClient();
     update: { password: hash, role: "ADMIN", active: true },
     create: { email, password: hash, role: "ADMIN", active: true, firstName: "Admin", lastName: "MBE" },
   });
-  await prisma.loginAttempt.deleteMany({ where: { key: { startsWith: `login:email:${email}` } } });
-  console.log(`🔑 Mot de passe administrateur réinitialisé pour ${email}.`);
+  // Comptes dont l'email ne diffère que par la casse ou des espaces (ancien seed) : même mot de passe.
+  const twins = await prisma.$executeRaw`
+    UPDATE "User" SET password = ${hash}, role = 'ADMIN', active = true
+    WHERE lower(trim(email)) = ${email} AND email <> ${email}`;
+  await prisma.loginAttempt.deleteMany({});
+  console.log(
+    `🔑 Mot de passe administrateur réinitialisé pour ${email} ` +
+      `(${password.length} caractères${trimmed ? ", espaces/retours à la ligne retirés" : ""}` +
+      `${twins ? `, ${twins} doublon(s) d'email corrigé(s)` : ""}).`,
+  );
 })()
   .catch((e) => {
     console.error(e);

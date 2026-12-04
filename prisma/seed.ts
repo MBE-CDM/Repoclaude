@@ -152,7 +152,7 @@ async function main() {
 
   await prisma.user.create({
     data: {
-      email: process.env.SEED_ADMIN_EMAIL ?? "admin@boutique.ma",
+      email: (process.env.SEED_ADMIN_EMAIL ?? "admin@boutique.ma").trim().toLowerCase(),
       password: adminPwd,
       firstName: "Amine",
       lastName: "Admin",

@@ -185,6 +185,76 @@ describe('Caisse', () => {
   });
 });
 
+describe('Écrans de préparation (pizzaiolo, sandwichs)', () => {
+  let ticketId = 0;
+  const bonsDuTicket = async (poste: 'pizza' | 'sandwich', qui = 'marco') =>
+    (await request(app).get(`/api/preparation/${poste}`).set(auth(qui))).body.actifs.filter((b: { ticketId: number }) => b.ticketId === ticketId);
+
+  beforeAll(async () => {
+    const r = await request(app).post('/api/auth/login').send({ pin: '3333' });
+    expect(r.status).toBe(200);
+    expect(r.body.utilisateur.role).toBe('PREPARATEUR');
+    jetons.marco = r.body.jeton;
+  });
+
+  it('le préparateur ne voit que les écrans : pas la caisse ni le stock', async () => {
+    expect((await request(app).get('/api/preparation/pizza').set(auth('marco'))).status).toBe(200);
+    expect((await request(app).get('/api/caisse/catalogue').set(auth('marco'))).status).toBe(403);
+    expect((await request(app).get('/api/stock/alertes').set(auth('marco'))).status).toBe(403);
+    expect((await request(app).get('/api/preparation/boissons').set(auth('marco'))).status).toBe(400);
+  });
+
+  it('une vente envoie chaque article au bon poste ; les boissons nulle part', async () => {
+    const menu = produit('Menu Pizza + boisson + dessert');
+    const [ep, eb, ed] = menu.etapes;
+    const r = await request(app).post('/api/caisse/tickets').set(auth('sarah')).send({
+      clientUuid: uuid(), modeConso: 'EMPORTER',
+      lignes: [
+        { cle: 'a', produitId: produit('Jambon-beurre').id, quantite: 2, commentaire: 'Sans beurre' },
+        { cle: 'b', produitId: produit('Coca 33 cl').id, quantite: 1 },
+        { cle: 'c', produitId: menu.id, quantite: 1, composants: [{ etapeId: ep.id, produitId: produit('Reine').id }, { etapeId: eb.id, produitId: eb.produitIds[0] }, { etapeId: ed.id, produitId: ed.produitIds[0] }] },
+      ],
+      paiements: [{ mode: 'ESPECES', montantCents: 5000 }],
+    });
+    expect(r.status).toBe(201);
+    ticketId = r.body.ticket.id;
+    const [pizza] = await bonsDuTicket('pizza');
+    expect(pizza).toMatchObject({ statut: 'A_PREPARER', modeConso: 'EMPORTER', numeroJour: r.body.ticket.numeroJour, serveurNom: 'Sarah', annule: false });
+    expect(pizza.articles).toEqual([{ libelle: 'Reine', quantite: 1, details: [], commentaire: null, formule: 'Menu Pizza + boisson + dessert' }]);
+    const [sandwich] = await bonsDuTicket('sandwich');
+    expect(sandwich.articles).toEqual([{ libelle: 'Jambon-beurre', quantite: 2, details: [], commentaire: 'Sans beurre', formule: null }]);
+    // Le serveur voit aussi les écrans (savoir si une commande est prête).
+    expect((await bonsDuTicket('pizza', 'sarah')).length).toBe(1);
+  });
+
+  it('fait avancer une commande d’un cran, refuse les sauts et les doubles mises à jour', async () => {
+    const [b] = await bonsDuTicket('pizza');
+    const statut = (de: string, vers: string) => request(app).post(`/api/preparation/bons/${b.id}/statut`).set(auth('marco')).send({ de, vers });
+    const r = await statut('A_PREPARER', 'EN_COURS');
+    expect(r.status).toBe(200);
+    expect(r.body.demarreAt).not.toBeNull();
+    expect((await statut('A_PREPARER', 'EN_COURS')).status).toBe(409); // déjà fait sur un autre écran
+    expect((await statut('EN_COURS', 'REMIS')).status).toBe(400);
+    const retour = await statut('EN_COURS', 'A_PREPARER');
+    expect(retour.body).toMatchObject({ statut: 'A_PREPARER', demarreAt: null });
+    for (const [de, vers] of [['A_PREPARER', 'EN_COURS'], ['EN_COURS', 'PRET'], ['PRET', 'REMIS']]) expect((await statut(de, vers)).status).toBe(200);
+    expect(await bonsDuTicket('pizza')).toEqual([]);
+    const ecran = (await request(app).get('/api/preparation/pizza').set(auth('marco'))).body;
+    expect(ecran.remis.some((x: { id: number }) => x.id === b.id)).toBe(true);
+  });
+
+  it('une annulation en caisse est signalée sur l’écran ; le bon ne peut plus que disparaître', async () => {
+    const a = await request(app).post(`/api/caisse/tickets/${ticketId}/annuler`).set(auth('karim')).send({ motif: 'Client parti' });
+    expect(a.status).toBe(201);
+    const [b] = await bonsDuTicket('sandwich');
+    expect(b.annule).toBe(true);
+    const statut = (vers: string) => request(app).post(`/api/preparation/bons/${b.id}/statut`).set(auth('marco')).send({ de: 'A_PREPARER', vers });
+    expect((await statut('EN_COURS')).status).toBe(409);
+    expect((await statut('REMIS')).status).toBe(200);
+    expect(await bonsDuTicket('sandwich')).toEqual([]);
+  });
+});
+
 describe('Clôture et conformité', () => {
   it('rapport X puis ticket Z avec écart d’espèces', async () => {
     const x = await request(app).get('/api/cloture/x').set(auth('karim'));

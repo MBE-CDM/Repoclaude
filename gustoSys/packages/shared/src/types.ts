@@ -1,5 +1,6 @@
-export const ROLES = ['ADMIN', 'MANAGER', 'SERVEUR'] as const;
+export const ROLES = ['ADMIN', 'MANAGER', 'SERVEUR', 'PREPARATEUR'] as const;
 export type Role = (typeof ROLES)[number];
+export const LIBELLES_ROLE: Record<Role, string> = { ADMIN: 'Administrateur', MANAGER: 'Manager', SERVEUR: 'Serveur', PREPARATEUR: 'Préparateur' };
 
 export const MODES_CONSO = ['SUR_PLACE', 'EMPORTER', 'LIVRAISON'] as const;
 export type ModeConso = (typeof MODES_CONSO)[number];
@@ -67,6 +68,8 @@ export const PERMISSIONS = {
   utilisateurs: ['ADMIN'],
   parametres: ['ADMIN'],
   conformite: ['ADMIN', 'MANAGER'],
+  /** Écrans pizzaiolo / sandwichs : voir les commandes et les faire avancer. */
+  preparation: ['ADMIN', 'MANAGER', 'SERVEUR', 'PREPARATEUR'],
 } as const satisfies Record<string, readonly Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Bell, BarChart3, Boxes, Calculator, LogOut, Moon, Receipt, Settings, ShoppingCart, Sun, Wallet, Wifi, WifiOff, RefreshCw, Lock } from 'lucide-react';
-import type { Permission } from '@gustosys/shared';
+import { Bell, BarChart3, Boxes, Calculator, LogOut, Moon, Receipt, Settings, ShoppingCart, Sun, Wallet, Wifi, WifiOff, RefreshCw, Lock, Pizza, Sandwich } from 'lucide-react';
+import { LIBELLES_ROLE, type Permission } from '@gustosys/shared';
 import { useSession } from '../lib/session';
 import { useTheme } from '../lib/theme';
 import { api } from '../lib/api';
@@ -9,6 +9,8 @@ import { synchroniser, useReseau, useSynchronisationAuto } from '../lib/horsLign
 
 const NAV: { chemin: string; libelle: string; icone: typeof ShoppingCart; permission: Permission }[] = [
   { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart, permission: 'caisse' },
+  { chemin: '/preparation/pizza', libelle: 'Pizzaiolo', icone: Pizza, permission: 'preparation' },
+  { chemin: '/preparation/sandwich', libelle: 'Sandwichs', icone: Sandwich, permission: 'preparation' },
   { chemin: '/cloture', libelle: 'Clôture', icone: Lock, permission: 'cloture' },
   { chemin: '/stock', libelle: 'Stock', icone: Boxes, permission: 'stockLecture' },
   { chemin: '/charges', libelle: 'Charges', icone: Wallet, permission: 'charges' },
@@ -25,7 +27,9 @@ export function Layout() {
   const [nbAlertes, setNbAlertes] = useState(0);
   useSynchronisationAuto(!!utilisateur);
 
+  const voitStock = peut('stockLecture');
   useEffect(() => {
+    if (!voitStock) return;
     let actif = true;
     const charger = () =>
       api<{ total: number }>('/stock/alertes')
@@ -40,7 +44,7 @@ export function Layout() {
       clearInterval(t);
       window.removeEventListener('gusto:stock-modifie', surStock);
     };
-  }, []);
+  }, [voitStock]);
 
   // Avertissement non bloquant quand l'imprimante réseau est injoignable (repli sur le navigateur).
   const [alerteImprimante, setAlerteImprimante] = useState<string | null>(null);
@@ -93,16 +97,18 @@ export function Layout() {
             {reseau.file.length > 0 && <span>{reseau.file.length} à envoyer</span>}
             {!reseau.enLigne && reseau.file.length === 0 && <span className="hidden sm:inline">Hors ligne</span>}
           </button>
+          {voitStock && (
           <button type="button" onClick={() => navigate('/stock?onglet=alertes')} className="relative flex min-h-tactile min-w-tactile items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800" aria-label={`${nbAlertes} alertes de stock`}>
             <Bell className="h-6 w-6" />
             {nbAlertes > 0 && <span className="absolute right-1 top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-xs font-bold text-white">{nbAlertes}</span>}
           </button>
+          )}
           <button type="button" onClick={basculer} className="flex min-h-tactile min-w-tactile items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800" aria-label={sombre ? 'Passer en mode clair' : 'Passer en mode sombre'}>
             {sombre ? <Sun className="h-6 w-6" /> : <Moon className="h-6 w-6" />}
           </button>
           <div className="hidden px-2 text-right text-sm leading-tight sm:block">
             <div className="font-bold">{utilisateur?.nom}</div>
-            <div className="text-xs text-slate-500">{utilisateur?.role === 'ADMIN' ? 'Administrateur' : utilisateur?.role === 'MANAGER' ? 'Manager' : 'Serveur'}</div>
+            <div className="text-xs text-slate-500">{utilisateur ? LIBELLES_ROLE[utilisateur.role] : ''}</div>
           </div>
           <button type="button" onClick={deconnexion} className="flex min-h-tactile min-w-tactile items-center justify-center rounded-xl text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950" aria-label="Se déconnecter">
             <LogOut className="h-6 w-6" />

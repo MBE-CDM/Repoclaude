@@ -11,6 +11,7 @@ import { hacherPin } from '../modules/auth/service';
 import { catalogueComplet } from '../modules/admin/catalogue';
 import { chiffrerVente, preparerLignes, donneesAnnulation, inscrireTicket, type Catalogue, type LigneEntree, type TicketEntree } from '../modules/caisse/service';
 import { clotureJournaliere } from '../modules/cloture/service';
+import { creerBons } from '../modules/preparation/service';
 import { auditer } from '../lib/audit';
 
 // Générateur pseudo-aléatoire déterministe (mêmes données à chaque seed).
@@ -68,6 +69,8 @@ export async function seederDemo(journal: (m: string) => void = (m) => process.s
     { nom: 'Karim', pin: '2222', role: 'MANAGER' },
     { nom: 'Sarah', pin: '0000', role: 'SERVEUR' },
     { nom: 'Lucas', pin: '1111', role: 'SERVEUR' },
+    { nom: 'Marco', pin: '3333', role: 'PREPARATEUR' }, // pizzaiolo
+    { nom: 'Inès', pin: '4444', role: 'PREPARATEUR' }, // sandwichs & tacos
   ];
   const u: Record<string, number> = {};
   for (const c of comptes) u[c.nom] = (await prisma.utilisateur.create({ data: { nom: c.nom, role: c.role, pinHmac: hacherPin(c.pin) } })).id;
@@ -131,9 +134,10 @@ export async function seederDemo(journal: (m: string) => void = (m) => process.s
 
   // ───────────── Catégories ─────────────
   const cat: Record<string, number> = {};
-  for (const [i, [nom, couleur]] of [
-    ['Pizzas', '#DC2626'], ['Sandwichs', '#D97706'], ['Tacos', '#EA580C'], ['Boissons', '#2563EB'], ['Desserts', '#DB2777'], ['Formules', '#059669'],
-  ].entries()) cat[nom] = (await prisma.categorie.create({ data: { nom, couleur, ordre: i } })).id;
+  for (const [i, [nom, couleur, poste]] of [
+    ['Pizzas', '#DC2626', 'PIZZA'], ['Sandwichs', '#D97706', 'SANDWICH'], ['Tacos', '#EA580C', 'SANDWICH'],
+    ['Boissons', '#2563EB', null], ['Desserts', '#DB2777', null], ['Formules', '#059669', null],
+  ].entries()) cat[nom!] = (await prisma.categorie.create({ data: { nom: nom!, couleur: couleur!, ordre: i, poste } })).id;
 
   // ───────────── Suppléments & options ─────────────
   const supFromage = await prisma.supplement.create({ data: { nom: 'Fromage', prixTtcCents: 100, ingredientId: ing['Mozzarella'], quantiteMilli: 30 } });
@@ -347,6 +351,7 @@ export async function seederDemo(journal: (m: string) => void = (m) => process.s
       }).filter((t) => !estAujourdhui || t < Date.now() - 60_000).sort((x, y) => x - y);
 
       const vendus: number[] = [];
+      const recents: { ticket: { id: number; dateJour: string; numeroJour: number; modeConso: string }; lignes: Parameters<typeof creerBons>[3]; serveurId: number; quand: Date }[] = [];
       for (const t of instants) {
         const quand = new Date(t);
         const mode: ModeConso = tirer(['SUR_PLACE', 'EMPORTER', 'LIVRAISON'], [45, 40, 15]);
@@ -367,6 +372,7 @@ export async function seederDemo(journal: (m: string) => void = (m) => process.s
         }, chaine);
         chaine = { sequence: ticket.sequence, hash: ticket.hash };
         vendus.push(ticket.id);
+        if (estAujourdhui) recents.push({ ticket, lignes: v.lignes, serveurId, quand });
         totalTickets++;
         totalCa += ticket.totalTtcCents;
         if (remise) await auditer('REMISE', u.Karim, `ticket:${ticket.id}`, { numero: ticket.numeroJour, type: 'POURCENT', valeur: 1000, montantCents: v.calcul.remiseCents }, tx, quand);
@@ -384,6 +390,22 @@ export async function seederDemo(journal: (m: string) => void = (m) => process.s
         await auditer('ANNULATION', u.Karim, `ticket:${cible.id}`, { numero: cible.numeroJour, montantCents: cible.totalTtcCents, motif }, tx, quand);
       }
       if (alea() < 0.3) await auditer('OUVERTURE_TIROIR', tirer(serveurs), 'tiroir', { motif: 'Échange de monnaie' }, tx, a(16, entre(0, 59)));
+
+      // Journée en cours : les dernières commandes sont encore sur les écrans de préparation.
+      if (estAujourdhui) {
+        const noms = Object.fromEntries(Object.entries(u).map(([nom, uid]) => [uid, nom]));
+        const statuts = ['PRET', 'PRET', 'EN_COURS', 'EN_COURS', 'A_PREPARER', 'A_PREPARER', 'A_PREPARER'] as const;
+        const derniers = recents.slice(-statuts.length);
+        for (const [i, r] of derniers.entries()) {
+          await creerBons(tx, r.ticket, noms[r.serveurId] ?? '', r.lignes, catalogue);
+          const s = statuts[statuts.length - derniers.length + i];
+          const plus = (min: number) => new Date(r.quand.getTime() + min * 60_000);
+          await tx.bonPreparation.updateMany({
+            where: { ticketId: r.ticket.id },
+            data: { creeAt: r.quand, statut: s, demarreAt: s === 'A_PREPARER' ? null : plus(1), pretAt: s === 'PRET' ? plus(8) : null },
+          });
+        }
+      }
 
       if (!estAujourdhui) {
         const theoriques = await tx.paiement.aggregate({ where: { mode: 'ESPECES', ticket: { sessionCaisseId: session.id } }, _sum: { montantCents: true } });

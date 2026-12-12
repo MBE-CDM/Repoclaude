@@ -14,6 +14,7 @@ import { caisseRoutes } from './modules/caisse/routes';
 import { clotureRoutes } from './modules/cloture/routes';
 import { conformiteRoutes } from './modules/conformite/routes';
 import { chargesRoutes } from './modules/charges/routes';
+import { preparationRoutes } from './modules/preparation/routes';
 import { margesRoutes } from './modules/marges/routes';
 import { dashboardRoutes } from './modules/dashboard/routes';
 import { exportsRoutes } from './modules/exports/routes';
@@ -40,6 +41,7 @@ export function creerApp() {
   app.use('/api/cloture', exigerSession, clotureRoutes);
   app.use('/api/conformite', exigerSession, conformiteRoutes);
   app.use('/api/charges', exigerSession, chargesRoutes);
+  app.use('/api/preparation', exigerSession, exiger('preparation'), preparationRoutes);
   app.use('/api/marges', exigerSession, margesRoutes);
   app.use('/api/dashboard', exigerSession, dashboardRoutes);
   app.use('/api/exports', exigerSession, exportsRoutes);

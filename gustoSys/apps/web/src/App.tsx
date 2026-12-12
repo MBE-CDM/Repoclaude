@@ -13,6 +13,8 @@ const Charges = lazy(() => import('./modules/charges/Charges'));
 const Marges = lazy(() => import('./modules/marges/Marges'));
 const TableauDeBord = lazy(() => import('./modules/dashboard/TableauDeBord'));
 const Admin = lazy(() => import('./modules/admin/Admin'));
+const Preparation = lazy(() => import('./modules/preparation/Preparation'));
+const RedirectionPoste = lazy(() => import('./modules/preparation/Preparation').then((m) => ({ default: m.RedirectionPoste })));
 
 function Protege({ permission, children }: { permission: Permission; children: ReactNode }) {
   const { peut } = useSession();
@@ -29,7 +31,7 @@ export function App() {
       </Routes>
     );
   }
-  const accueil = peut('caisse') ? '/caisse' : '/tableau-de-bord';
+  const accueil = peut('caisse') ? '/caisse' : peut('statistiques') ? '/tableau-de-bord' : '/preparation';
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -39,6 +41,8 @@ export function App() {
         <Route path="/charges" element={<Protege permission="charges"><Charges /></Protege>} />
         <Route path="/marges" element={<Protege permission="statistiques"><Marges /></Protege>} />
         <Route path="/tableau-de-bord" element={<Protege permission="statistiques"><TableauDeBord /></Protege>} />
+        <Route path="/preparation" element={<Protege permission="preparation"><RedirectionPoste /></Protege>} />
+        <Route path="/preparation/:poste" element={<Protege permission="preparation"><Preparation /></Protege>} />
         <Route path="/admin/*" element={<Protege permission="catalogue"><Admin /></Protege>} />
         <Route path="*" element={<Navigate to={accueil} replace />} />
       </Route>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, Download, FileArchive, Pencil, Plus, ShieldAlert, Trash2, XCircle } from 'lucide-react';
-import { ACTIONS_AUDIT, formatDateHeure, formatEuro, formatQuantite, parseEuro, parseQuantite, parseTaux, ROLES, type Role } from '@gustosys/shared';
+import { ACTIONS_AUDIT, formatDateHeure, formatEuro, formatQuantite, parseEuro, parseQuantite, parseTaux, ROLES, type Role, LIBELLES_POSTE, POSTES, type Poste } from '@gustosys/shared';
 import { Alerte, Badge, Bouton, Champ, Chargement, EnTetePage, Modale, Onglets } from '../../components/ui';
 import { SelecteurPeriode, periodesRapides, type Periode } from '../../components/Periode';
 import { api, messageErreur, telecharger } from '../../lib/api';
@@ -11,16 +11,16 @@ import { AdminProduits } from './Produits';
 import { ReglagesImprimanteForm } from './Imprimante';
 
 type Onglet = 'produits' | 'categories' | 'options' | 'fournisseurs' | 'utilisateurs' | 'etablissement' | 'imprimante' | 'conformite' | 'exports';
-const LIB_ROLE: Record<Role, string> = { ADMIN: 'Administrateur', MANAGER: 'Manager', SERVEUR: 'Serveur' };
+const LIB_ROLE: Record<Role, string> = { ADMIN: 'Administrateur', MANAGER: 'Manager', SERVEUR: 'Serveur', PREPARATEUR: 'Préparateur (écrans cuisine)' };
 
 function Categories() {
-  const l = useDonnees<{ id: number; nom: string; ordre: number; couleur: string; actif: boolean; _count: { produits: number } }[]>('/admin/categories');
-  const [ed, setEd] = useState<{ id?: number; nom: string; ordre: number; couleur: string; actif: boolean } | null>(null);
+  const l = useDonnees<{ id: number; nom: string; ordre: number; couleur: string; actif: boolean; poste: Poste | null; _count: { produits: number } }[]>('/admin/categories');
+  const [ed, setEd] = useState<{ id?: number; nom: string; ordre: number; couleur: string; actif: boolean; poste: Poste | null } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const enregistrer = async () => {
     if (!ed) return;
     try {
-      await api(ed.id ? `/admin/categories/${ed.id}` : '/admin/categories', { methode: ed.id ? 'PUT' : 'POST', corps: { nom: ed.nom, ordre: ed.ordre, couleur: ed.couleur, actif: ed.actif } });
+      await api(ed.id ? `/admin/categories/${ed.id}` : '/admin/categories', { methode: ed.id ? 'PUT' : 'POST', corps: { nom: ed.nom, ordre: ed.ordre, couleur: ed.couleur, actif: ed.actif, poste: ed.poste } });
       setEd(null);
       l.recharger();
     } catch (e) { setErreur(messageErreur(e)); }
@@ -31,11 +31,11 @@ function Categories() {
   if (!l.donnees) return <Chargement />;
   return (
     <div className="space-y-3">
-      <Bouton onClick={() => setEd({ nom: '', ordre: l.donnees!.length, couleur: '#2563EB', actif: true })}><Plus className="h-5 w-5" /> Catégorie</Bouton>
+      <Bouton onClick={() => setEd({ nom: '', ordre: l.donnees!.length, couleur: '#2563EB', actif: true, poste: null })}><Plus className="h-5 w-5" /> Catégorie</Bouton>
       {erreur && <Alerte>{erreur}</Alerte>}
-      <div className="carte overflow-x-auto"><table className="tableau"><thead><tr><th>Ordre</th><th>Catégorie</th><th className="text-right">Produits</th><th>État</th><th /></tr></thead>
+      <div className="carte overflow-x-auto"><table className="tableau"><thead><tr><th>Ordre</th><th>Catégorie</th><th>Écran de préparation</th><th className="text-right">Produits</th><th>État</th><th /></tr></thead>
         <tbody>{l.donnees.map((c) => (
-          <tr key={c.id}><td className="chiffre">{c.ordre}</td><td><span className="mr-2 inline-block h-4 w-4 rounded" style={{ background: c.couleur }} />{c.nom}</td><td className="chiffre text-right">{c._count.produits}</td><td>{c.actif ? <Badge couleur="vert">Active</Badge> : <Badge>Inactive</Badge>}</td>
+          <tr key={c.id}><td className="chiffre">{c.ordre}</td><td><span className="mr-2 inline-block h-4 w-4 rounded" style={{ background: c.couleur }} />{c.nom}</td><td>{c.poste ? LIBELLES_POSTE[c.poste] : <span className="text-slate-400">Aucun</span>}</td><td className="chiffre text-right">{c._count.produits}</td><td>{c.actif ? <Badge couleur="vert">Active</Badge> : <Badge>Inactive</Badge>}</td>
             <td className="flex gap-1"><Bouton variante="fantome" aria-label="Modifier" onClick={() => setEd(c)}><Pencil className="h-5 w-5" /></Bouton><Bouton variante="fantome" aria-label="Supprimer" onClick={() => supprimer(c.id)}><Trash2 className="h-5 w-5 text-red-600" /></Bouton></td></tr>
         ))}</tbody></table></div>
       {ed && (
@@ -45,6 +45,13 @@ function Categories() {
             <Champ libelle="Ordre"><input className="champ" type="number" value={ed.ordre} onChange={(e) => setEd({ ...ed, ordre: Number(e.target.value) })} /></Champ>
             <Champ libelle="Couleur du bouton"><input className="champ p-1" type="color" value={ed.couleur} onChange={(e) => setEd({ ...ed, couleur: e.target.value.toUpperCase() })} /></Champ>
             <label className="flex items-center gap-3 pt-6"><input type="checkbox" className="h-6 w-6" checked={ed.actif} onChange={(e) => setEd({ ...ed, actif: e.target.checked })} /> Active</label>
+            <Champ libelle="Écran de préparation">
+              <select className="champ" value={ed.poste ?? ''} onChange={(e) => setEd({ ...ed, poste: (e.target.value || null) as Poste | null })}>
+                <option value="">Aucun (boissons, desserts…)</option>
+                {POSTES.map((p) => <option key={p} value={p}>{LIBELLES_POSTE[p]}</option>)}
+              </select>
+            </Champ>
+            <p className="text-sm text-slate-500 sm:col-span-2 sm:pt-6">Les produits de cette catégorie s’affichent sur cet écran dès l’encaissement. Dans une formule, chaque composant suit sa propre catégorie.</p>
           </div>
         </Modale>
       )}

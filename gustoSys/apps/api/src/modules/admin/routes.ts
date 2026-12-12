@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROLES, UNITES } from '@gustosys/shared';
+import { POSTES, ROLES, UNITES } from '@gustosys/shared';
 import { prisma } from '../../db';
 import { h, HttpError, nonTrouve } from '../../lib/erreurs';
 import { auditer } from '../../lib/audit';
@@ -120,7 +120,7 @@ adminRoutes.put(
 
 // ───────────── Catégories ─────────────
 
-const schemaCategorie = z.object({ nom: texte(60), ordre: z.number().int().default(0), couleur: couleur.default('#F59E0B'), actif: z.boolean().default(true) });
+const schemaCategorie = z.object({ nom: texte(60), ordre: z.number().int().default(0), couleur: couleur.default('#F59E0B'), actif: z.boolean().default(true), poste: z.enum(POSTES).nullable().default(null) });
 
 adminRoutes.get('/categories', h(async (_req, res) => res.json(await prisma.categorie.findMany({ orderBy: { ordre: 'asc' }, include: { _count: { select: { produits: true } } } }))));
 adminRoutes.post('/categories', exiger('catalogue'), h(async (req, res) => res.status(201).json(await prisma.categorie.create({ data: schemaCategorie.parse(req.body) }))));

@@ -10,6 +10,7 @@ import { auditer } from '../../lib/audit';
 import { sequentiel, verrouiller } from '../../lib/verrou';
 import { catalogueComplet } from '../admin/catalogue';
 import { mouvementStock } from '../stock/service';
+import { annulerBons, creerBons } from '../preparation/service';
 
 export type Catalogue = Awaited<ReturnType<typeof catalogueComplet>>;
 type ProduitCat = Catalogue['produits'][number];
@@ -296,6 +297,9 @@ export async function enregistrerVente(e: TicketEntree, vendeur: { uid: number }
           numero: ticket.numeroJour, type: e.remise?.type, valeur: e.remise?.valeur, montantCents: v.calcul.remiseCents, vendeur: vendeur.uid,
         }, tx);
       }
+      // Écrans de préparation : un bon par poste concerné (pizzaiolo, sandwichs).
+      const serveur = await tx.utilisateur.findUnique({ where: { id: vendeur.uid }, select: { nom: true } });
+      await creerBons(tx, ticket, serveur?.nom ?? '', v.lignes, cat);
       if (e.horsLigne) await auditer('SYNCHRO_HORS_LIGNE', vendeur.uid, `ticket:${ticket.id}`, { numeroProvisoire: e.numeroProvisoire, creeLocalAt }, tx);
       return { ticket, doublon: false, renduCents: v.paiement.renduCents };
     }),
@@ -317,6 +321,7 @@ export async function annulerTicket(ticketId: number, motif: string, auteur: { u
       if (!session) throw new HttpError(409, 'La caisse n’est pas ouverte');
 
       const annulation = await inscrireTicket(tx, donneesAnnulation(t, motif, auteur.uid, demandeur.uid, session, new Date()));
+      await annulerBons(tx, t.id);
 
       // Réintégration du stock consommé par la vente d'origine.
       const mouvements = await tx.mouvementStock.findMany({ where: { ticketId: t.id, type: 'VENTE' } });

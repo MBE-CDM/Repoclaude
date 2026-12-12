@@ -55,6 +55,8 @@ npm run dev
 | Karim   | MANAGER     | `2222` |
 | Sarah   | SERVEUR     | `0000` |
 | Lucas   | SERVEUR     | `1111` |
+| Marco   | PREPARATEUR (pizzaiolo) | `3333` |
+| Inès    | PREPARATEUR (sandwichs & tacos) | `4444` |
 
 ### Autres commandes
 
@@ -114,16 +116,17 @@ L'application étant servie en HTTPS, le navigateur interdit d'appeler une impri
 
 ## Rôles et droits
 
-| Fonction                                   | ADMIN | MANAGER | SERVEUR |
-|--------------------------------------------|:-----:|:-------:|:-------:|
-| Caisse (vente, attente, rappel, réimpression) | ✔ | ✔ | ✔ |
-| Remise, ouverture tiroir sans vente        | ✔ | ✔ | avec PIN d'un responsable |
-| Annulation de ticket (motif obligatoire)   | ✔ | ✔ | avec PIN d'un responsable |
-| Stock                                      | ✔ | ✔ | lecture seule |
-| Clôture X / Z, charges, marges, statistiques, exports | ✔ | ✔ | — |
-| Catalogue (produits, catégories, suppléments, fournisseurs) | ✔ | ✔ | — |
-| Conformité (vérification des chaînes, journal, archives) | ✔ | ✔ | — |
-| Utilisateurs, paramètres de l'établissement | ✔ | — | — |
+| Fonction                                   | ADMIN | MANAGER | SERVEUR | PREPARATEUR |
+|--------------------------------------------|:-----:|:-------:|:-------:|:-----------:|
+| Caisse (vente, attente, rappel, réimpression) | ✔ | ✔ | ✔ | — |
+| Écrans de préparation (pizzaiolo, sandwichs) | ✔ | ✔ | ✔ | ✔ |
+| Remise, ouverture tiroir sans vente        | ✔ | ✔ | avec PIN d'un responsable | — |
+| Annulation de ticket (motif obligatoire)   | ✔ | ✔ | avec PIN d'un responsable | — |
+| Stock                                      | ✔ | ✔ | lecture seule | — |
+| Clôture X / Z, charges, marges, statistiques, exports | ✔ | ✔ | — | — |
+| Catalogue (produits, catégories, suppléments, fournisseurs) | ✔ | ✔ | — | — |
+| Conformité (vérification des chaînes, journal, archives) | ✔ | ✔ | — | — |
+| Utilisateurs, paramètres de l'établissement | ✔ | — | — | — |
 
 Les droits sont définis une seule fois, dans `packages/shared/src/types.ts` (`PERMISSIONS`). L'API les vérifie systématiquement ; l'interface ne fait que masquer ce qui n'est pas autorisé.
 
@@ -191,7 +194,20 @@ Les droits sont définis une seule fois, dans `packages/shared/src/types.ts` (`P
 - Tendance sur 30 jours.
 - Chaque graphique a une vue tableau.
 
-### 7. Administration (`/admin`)
+### 7. Écrans de préparation (`/preparation/pizza`, `/preparation/sandwich`)
+Un écran par poste, pensé pour une tablette posée en cuisine (fonctionne aussi sur téléphone) :
+- **Routage par catégorie** : chaque catégorie est rattachée à un écran (Administration → Catégories → « Écran de préparation »). Par défaut : Pizzas → **Pizzaiolo** ; Sandwichs et Tacos → **Sandwichs & tacos** ; boissons et desserts → aucun écran. Dans une **formule**, chaque composant va sur l'écran de sa propre catégorie (la pizza d'un menu chez le pizzaiolo, la boisson nulle part).
+- Une commande apparaît **dès l'encaissement** (en 4 s au plus, avec un signal sonore) : numéro du ticket, sur place / à emporter / livraison, quantités, options, suppléments et **commentaire surligné** (« bien cuite », « sauce à part »).
+- Cycle d'une commande : **À préparer → Commencer → Prête → Remise au client**. Chaque étape se fait d'un toucher, et la flèche ↶ annule la dernière. Une commande remise reste 15 min dans « Remises récemment » pour pouvoir la rappeler.
+- **Minuteur** : il passe en orange à 10 min d'attente et en rouge à 15 min.
+- **Annulation en caisse** : la carte devient rouge, avec « Annulée en caisse — ne pas préparer » et un bouton « Vu ».
+- **Plusieurs écrans** : si deux écrans touchent la même commande, le second est prévenu au lieu d'écraser l'autre.
+- L'écran reste allumé (verrou d'écran du navigateur) et mémorise son poste sur l'appareil.
+- **Son sur iPhone et iPad** : il faut toucher l'écran une fois (bouton « Activer le son ») pour que le signal sonore soit autorisé.
+- Le compte **PREPARATEUR** n'accède qu'à ces écrans : ni caisse ni chiffres. Serveurs et responsables les voient aussi, pour savoir si une commande est prête.
+- Ces données (table `BonPreparation`) sont **opérationnelles**, hors de la chaîne fiscale inaltérable : elles peuvent changer sans toucher aux tickets.
+
+### 8. Administration (`/admin`)
 - **CRUD** : produits (avec recette, suppléments autorisés, formules et marge calculée en direct), catégories, suppléments et groupes de choix, fournisseurs, utilisateurs.
 - **Utilisateurs** : le PIN est unique et stocké haché.
 - **Paramètres de l'établissement** : mentions du ticket, plafond titre-restaurant, cibles de food cost.

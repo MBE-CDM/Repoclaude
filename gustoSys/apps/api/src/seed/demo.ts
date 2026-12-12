@@ -44,7 +44,10 @@ function cleTva(siren: string) {
 }
 
 /** Génère le jeu de démonstration complet (efface la base !). Renvoie un résumé. */
-export async function seederDemo(journal: (m: string) => void = (m) => process.stdout.write(m)) {
+/** SIRET de l'établissement fictif : permet de reconnaître une base de démonstration. */
+export const SIRET_DEMO = '90123456700018';
+
+export async function seederDemo(journal: (m: string) => void = (m) => process.stdout.write(m), { jours = 30 }: { jours?: number } = {}) {
   const debut = Date.now();
   journal('→ Réinitialisation de la base\n');
   await vider();
@@ -325,7 +328,7 @@ export async function seederDemo(journal: (m: string) => void = (m) => process.s
   let totalTickets = 0;
   let totalCa = 0;
 
-  for (let decalage = 30; decalage >= 0; decalage--) {
+  for (let decalage = jours; decalage >= 0; decalage--) {
     const jour = ajouterJours(aujourdhui, -decalage);
     const minuit = debutJourParis(jour).getTime();
     const a = (h: number, m = 0) => new Date(minuit + (h * 60 + m) * 60_000);

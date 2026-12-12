@@ -23,6 +23,7 @@ export default defineConfig({
             DATABASE_URL_UNPOOLED: process.env.TEST_DATABASE_URL ?? 'postgresql://postgres@localhost:5432/gustosys_test',
             JWT_SECRET: 'test',
             PIN_PEPPER: 'dev-pin-pepper-a-changer',
+            SEED_SECRET: 'secret-de-test-initialisation-demo',
           },
           testTimeout: 30_000,
           hookTimeout: 120_000,

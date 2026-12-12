@@ -78,7 +78,7 @@ npm run dev
   1. `prisma generate` puis `prisma migrate deploy` (migrations appliquées automatiquement) ;
   2. build Vite de la PWA → fichiers statiques servis par le CDN ;
   3. API Express empaquetée par esbuild en **une fonction** (`/api/*`, région de `vercel.json`), ses dépendances natives (moteur Prisma, polices pdfkit) étant tracées par `@vercel/nft`.
-- **Jeu de démonstration en production** : `POST /api/interne/initialiser-demo` avec l'en-tête `X-Seed-Secret: <SEED_SECRET>`. La route ne fonctionne que si la base est **vide** : elle ne peut jamais effacer de données. Sans `SEED_SECRET`, elle n'existe pas (404).
+- **Jeu de démonstration en production** : `POST /api/interne/initialiser-demo` avec l'en-tête `X-Seed-Secret: <SEED_SECRET>`. Sur une base non vide, elle refuse (409), sauf corps `{"reinitialiser": true}` **et** établissement de démonstration (SIRET fictif) : une base réelle ne peut jamais être effacée. `{"jours": n}` (1 à 30) règle la longueur de l'historique, pour tenir dans les 300 s d'une fonction quand la base est éloignée (la démo en ligne utilise 8 jours). Sans `SEED_SECRET`, la route n'existe pas (404).
 
 Adaptations au serverless :
 - **Plusieurs instances en parallèle** : les écritures chaînées (tickets, journal, clôtures) sont sérialisées par un verrou consultatif PostgreSQL (`pg_advisory_xact_lock`), et non plus par un verrou en mémoire. Un test vérifie que 15 écritures concurrentes gardent la chaîne intacte.

@@ -301,3 +301,25 @@ describe('Exécution multi-instances (PostgreSQL)', () => {
     await prisma.tentativeConnexion.deleteMany();
   });
 });
+
+describe('Initialisation de la démo en production', () => {
+  const route = '/api/interne/initialiser-demo';
+  it('répond 404 sans le bon secret', async () => {
+    await request(app).post(route).set('X-Seed-Secret', 'mauvais').expect(404);
+  });
+  it('refuse une base déjà initialisée sans demande explicite de réinitialisation', async () => {
+    const r = await request(app).post(route).set('X-Seed-Secret', 'secret-de-test-initialisation-demo').send({}).expect(409);
+    expect(r.body.erreur).toMatch(/déjà initialisée/);
+  });
+  it("ne réinitialise jamais un établissement qui n'est pas celui de démonstration", async () => {
+    const { prisma } = await import('../src/db');
+    const avant = await prisma.etablissement.findUniqueOrThrow({ where: { id: 1 } });
+    await prisma.etablissement.update({ where: { id: 1 }, data: { siret: '12345678900011' } });
+    try {
+      await request(app).post(route).set('X-Seed-Secret', 'secret-de-test-initialisation-demo').send({ reinitialiser: true }).expect(409);
+      expect(await prisma.ticket.count()).toBeGreaterThan(0);
+    } finally {
+      await prisma.etablissement.update({ where: { id: 1 }, data: { siret: avant.siret } });
+    }
+  });
+});

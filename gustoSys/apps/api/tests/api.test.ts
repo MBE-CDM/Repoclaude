@@ -221,3 +221,52 @@ describe('Clôture et conformité', () => {
     expect(v.body.valide).toBe(true);
   });
 });
+
+describe('Charges, marges, tableau de bord et exports', () => {
+  it('synthèse annuelle des charges par mois et catégorie', async () => {
+    const r = await request(app).get('/api/charges/synthese?annee=2026').set(auth('karim'));
+    expect(r.status).toBe(200);
+    expect(r.body.parMois).toHaveLength(12);
+    const janvier = r.body.parMois[0];
+    expect(janvier.parCategorie.LOYER).toBe(180000);
+    expect((await request(app).get('/api/charges').set(auth('sarah'))).status).toBe(403);
+  });
+  it('refuse une charge sans montant ni pourcentage', async () => {
+    const r = await request(app).post('/api/charges').set(auth('karim')).send({ libelle: 'Vide', categorie: 'AUTRE', nature: 'FIXE', montantHtCents: 0, tauxTvaBp: 2000, date: '2026-12-01', periodicite: 'PONCTUELLE' });
+    expect(r.status).toBe(400);
+  });
+  it('marges par produit et matrice', async () => {
+    const r = await request(app).get('/api/marges/produits?du=2026-11-12&au=2026-12-11').set(auth('karim'));
+    expect(r.status).toBe(200);
+    const reine = r.body.produits.find((p: { nom: string }) => p.nom === 'Reine');
+    expect(reine.coutMatiereCents).toBe(223 + 30); // recette + boîte à emporter
+    expect(reine.quantite).toBeGreaterThan(0);
+    expect(r.body.topVentes).toHaveLength(5);
+  });
+  it('marge globale, charges et seuil de rentabilité', async () => {
+    const r = await request(app).get('/api/marges/global?du=2026-11-12&au=2026-12-11').set(auth('karim'));
+    const g = r.body;
+    expect(g.margeBruteCents).toBe(g.caHtCents - g.coutMatiereCents);
+    expect(g.resultatNetCents).toBe(g.margeBruteCents - g.charges.totalHorsMatiereHtCents);
+    expect(g.mois.seuilRentabiliteCents).toBeGreaterThan(0);
+  });
+  it('tableau de bord avec comparaison J-7', async () => {
+    const r = await request(app).get('/api/dashboard?jour=2026-12-11').set(auth('karim'));
+    expect(r.status).toBe(200);
+    expect(r.body.courant.parHeure).toHaveLength(24);
+    expect(r.body.j7.jour).toBe('2026-12-04');
+    expect((await request(app).get('/api/dashboard').set(auth('sarah'))).status).toBe(403);
+  });
+  it('exports CSV et PDF', async () => {
+    const csv = await request(app).get('/api/exports/tva.csv?du=2026-12-01&au=2026-12-11').set(auth('karim'));
+    expect(csv.status).toBe(200);
+    expect(csv.text).toContain('TOTAL;10');
+    const pdf = await request(app).get('/api/exports/rapport.pdf?du=2026-12-01&au=2026-12-11').set(auth('karim')).buffer(true).parse((res, cb) => {
+      const parts: Buffer[] = [];
+      res.on('data', (c: Buffer) => parts.push(c));
+      res.on('end', () => cb(null, Buffer.concat(parts)));
+    });
+    expect(pdf.status).toBe(200);
+    expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+  });
+});

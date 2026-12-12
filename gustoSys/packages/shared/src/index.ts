@@ -6,3 +6,4 @@ export * from './paiement';
 export * from './marge';
 export * from './stock';
 export * from './dates';
+export * from './charges';

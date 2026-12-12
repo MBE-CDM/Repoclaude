@@ -7,14 +7,14 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icone.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon-64.png', 'apple-touch-icon.png', 'logo-gusto-128.webp', 'logo-gusto-384.webp'],
       manifest: {
         name: 'GustoSys — Caisse',
         short_name: 'GustoSys',
         description: 'Caisse enregistreuse et gestion pour snack',
         lang: 'fr',
         theme_color: '#B91C1C',
-        background_color: '#0f172a',
+        background_color: '#000000',
         display: 'standalone',
         // Paysage conseillé sur tablette ; libre sur iPhone (portrait).
         orientation: 'any',
@@ -22,8 +22,7 @@ export default defineConfig({
         icons: [
           { src: '/icone-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icone-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: '/icone.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: '/icone-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

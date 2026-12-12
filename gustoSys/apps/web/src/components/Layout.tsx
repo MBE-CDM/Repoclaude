@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Bell, BarChart3, Boxes, Calculator, LogOut, Moon, Receipt, Settings, ShoppingCart, Sun, Wallet, Wifi, WifiOff, RefreshCw, Lock, Pizza, Sandwich } from 'lucide-react';
+import { Bell, BarChart3, Boxes, Calculator, LogOut, Moon, Settings, ShoppingCart, Sun, Wallet, Wifi, WifiOff, RefreshCw, Lock, Pizza, Sandwich } from 'lucide-react';
 import { LIBELLES_ROLE, type Permission } from '@gustosys/shared';
 import { useSession } from '../lib/session';
 import { useTheme } from '../lib/theme';
@@ -67,8 +67,8 @@ export function Layout() {
         </div>
       )}
       <header className="sticky top-0 z-40 flex items-center gap-2 pt-[env(safe-area-inset-top)] border-b border-slate-200 bg-white/95 px-2 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 print:hidden">
-        <div className="flex items-center gap-2 px-2 py-2 font-extrabold text-marque-700 dark:text-marque-500">
-          <Receipt className="h-7 w-7" aria-hidden />
+        <div className="flex items-center gap-2 px-1 py-0.5 font-extrabold text-marque-700 dark:text-marque-500">
+          <img src="/logo-gusto-128.webp" alt="Gusto Nantua" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full" />
           <span className="hidden text-lg lg:inline">GustoSys</span>
         </div>
         <nav className="flex flex-1 gap-1 overflow-x-auto py-1" aria-label="Navigation principale">

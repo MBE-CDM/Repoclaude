@@ -31,9 +31,11 @@ export function SelecteurPeriode({ valeur, onChange }: { valeur: Periode; onChan
           </button>
         );
       })}
-      <input type="date" className="champ w-auto" value={valeur.du} onChange={(e) => e.target.value && onChange({ du: e.target.value, au: e.target.value > valeur.au ? e.target.value : valeur.au })} aria-label="Du" />
+      <div className="flex w-full items-center gap-2 sm:w-auto">
+      <input type="date" className="champ min-w-0 flex-1 sm:w-auto sm:flex-none" value={valeur.du} onChange={(e) => e.target.value && onChange({ du: e.target.value, au: e.target.value > valeur.au ? e.target.value : valeur.au })} aria-label="Du" />
       <span>→</span>
-      <input type="date" className="champ w-auto" value={valeur.au} onChange={(e) => e.target.value && onChange({ du: e.target.value < valeur.du ? e.target.value : valeur.du, au: e.target.value })} aria-label="Au" />
+      <input type="date" className="champ min-w-0 flex-1 sm:w-auto sm:flex-none" value={valeur.au} onChange={(e) => e.target.value && onChange({ du: e.target.value < valeur.du ? e.target.value : valeur.du, au: e.target.value })} aria-label="Au" />
+      </div>
     </div>
   );
 }

@@ -90,16 +90,16 @@ export function ModaleProduit({ produit, produits, mode, initiale, onValider, on
       onFermer={onFermer}
       large
       pied={
-        <>
-          <div className="mr-auto flex items-center gap-2">
+        <div className="flex w-full min-w-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:mr-auto sm:gap-2">
             <Bouton variante="secondaire" onClick={() => setQuantite((q) => Math.max(1, q - 1))} aria-label="Diminuer la quantité"><Minus /></Bouton>
-            <span className="chiffre w-10 text-center text-2xl font-extrabold">{quantite}</span>
+            <span className="chiffre w-8 text-center sm:w-10 text-2xl font-extrabold">{quantite}</span>
             <Bouton variante="secondaire" onClick={() => setQuantite((q) => Math.min(99, q + 1))} aria-label="Augmenter la quantité"><Plus /></Bouton>
           </div>
-          <Bouton variante="succes" grand disabled={!valide} onClick={() => onValider({ cle: initiale?.cle ?? nouvelleCle(), produitId: produit.id, nom: produit.nom, quantite, options, supplements, composants, commentaire: commentaire.trim() })}>
+          <Bouton variante="succes" grand className="min-w-0 flex-1 whitespace-nowrap sm:flex-none" disabled={!valide} onClick={() => onValider({ cle: initiale?.cle ?? nouvelleCle(), produitId: produit.id, nom: produit.nom, quantite, options, supplements, composants, commentaire: commentaire.trim() })}>
             {initiale ? 'Modifier' : 'Ajouter'} · {formatEuro(prixUnitaire * quantite)}
           </Bouton>
-        </>
+        </div>
       }
     >
       {produit.estFormule && (

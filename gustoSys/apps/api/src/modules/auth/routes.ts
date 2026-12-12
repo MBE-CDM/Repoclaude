@@ -15,16 +15,16 @@ authRoutes.post(
   '/login',
   h(async (req, res) => {
     const cle = `login:${req.ip}`;
-    const attente = estBloque(cle);
+    const attente = await estBloque(cle);
     if (attente) throw new HttpError(429, `Trop d'essais. Réessayez dans ${attente} s.`);
     const { pin } = schemaPin.parse(req.body);
     const s = await trouverParPin(pin);
     if (!s) {
-      noterEchec(cle);
+      await noterEchec(cle);
       await auditer('ECHEC_CONNEXION', null, null, { ip: req.ip });
       throw new HttpError(401, 'Code PIN incorrect');
     }
-    reinitialiserEchecs(cle);
+    await reinitialiserEchecs(cle);
     await auditer('CONNEXION', s.uid, `utilisateur:${s.uid}`, { ip: req.ip });
     res.json({ jeton: signerSession(s), utilisateur: { id: s.uid, nom: s.nom, role: s.role } });
   }),
@@ -56,14 +56,14 @@ authRoutes.post(
       .extend({ permission: z.enum(Object.keys(PERMISSIONS) as [Permission, ...Permission[]]) })
       .parse(req.body);
     const cle = `valider:${req.ip}`;
-    const attente = estBloque(cle);
+    const attente = await estBloque(cle);
     if (attente) throw new HttpError(429, `Trop d'essais. Réessayez dans ${attente} s.`);
     const s = await trouverParPin(pin);
     if (!s || !aPermission(s.role, permission)) {
-      noterEchec(cle);
+      await noterEchec(cle);
       throw new HttpError(403, 'PIN non autorisé pour cette action');
     }
-    reinitialiserEchecs(cle);
+    await reinitialiserEchecs(cle);
     res.json({ jetonValidation: signerValidation(s, permission), valideur: { id: s.uid, nom: s.nom, role: s.role } });
   }),
 );

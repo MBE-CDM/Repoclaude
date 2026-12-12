@@ -12,6 +12,7 @@ import { ModaleProduit } from './ModaleProduit';
 import { ModalePaiement } from './ModalePaiement';
 import { ModaleAttente, ModaleHistorique, ModaleOuverture, ModaleRemise } from './Modales';
 import { Imprimer, TicketImprime } from './Impression';
+import { documentTicket, documentTiroir, envoyer, eposActif, lireReglages } from '../../lib/imprimante';
 
 const MODES: { valeur: ModeConso; libelle: string; icone: typeof UtensilsCrossed }[] = [
   { valeur: 'SUR_PLACE', libelle: 'Sur place', icone: UtensilsCrossed },
@@ -190,7 +191,12 @@ export function Caisse() {
   const ouvrirTiroir = async () => {
     try {
       await api('/caisse/tiroir', { corps: { motif: motifTiroir || 'Ouverture sans vente' } });
-      setMessage({ type: 'info', texte: 'Ouverture du tiroir enregistrée dans le journal d’audit.' });
+      if (eposActif()) {
+        await envoyer(documentTiroir());
+        setMessage({ type: 'info', texte: 'Tiroir ouvert. Ouverture enregistrée dans le journal d’audit.' });
+      } else {
+        setMessage({ type: 'info', texte: 'Ouverture du tiroir enregistrée dans le journal d’audit (aucune imprimante réseau configurée : ouvrez le tiroir à la clé).' });
+      }
     } catch (e) {
       setMessage({ type: 'erreur', texte: messageErreur(e) });
     }
@@ -205,7 +211,7 @@ export function Caisse() {
   if (!catalogue) return <div className="p-6"><Alerte>{message?.texte}</Alerte></div>;
 
   return (
-    <div className="grid h-[calc(100dvh-57px)] grid-rows-[1fr_auto] lg:grid-cols-[1fr_420px] lg:grid-rows-1">
+    <div className="grid h-[calc(100dvh-57px-env(safe-area-inset-top))] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-1">
       {/* Grille produits */}
       <section className="flex min-h-0 flex-col" aria-label="Produits">
         <div className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900" role="tablist">
@@ -232,7 +238,7 @@ export function Caisse() {
                 aria-label={`${p.nom}, ${formatEuro(p.prixTtcCents)}${ok ? '' : ', indisponible'}`}>
                 {p.photoUrl && <img src={p.photoUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-15" />}
                 <span className="relative text-lg font-bold leading-tight">{p.nom}</span>
-                <span className="relative mt-2 flex items-end justify-between">
+                <span className="relative mt-2 flex flex-wrap items-end justify-between gap-1">
                   <span className="chiffre text-xl font-extrabold">{formatEuro(p.prixTtcCents)}</span>
                   {!ok && <Badge couleur="rouge">Indisponible</Badge>}
                   {ok && (p.groupesOptions.length > 0 || p.estFormule) && <Badge couleur="gris">Options</Badge>}
@@ -244,7 +250,7 @@ export function Caisse() {
       </section>
 
       {/* Ticket en cours */}
-      <aside className={`flex min-h-0 flex-col border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:border-l lg:border-t-0 ${ticketOuvert ? 'fixed inset-x-0 bottom-0 top-[57px] z-30' : ''} lg:static`} aria-label="Ticket en cours">
+      <aside className={`flex min-h-0 flex-col border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:border-l lg:border-t-0 ${ticketOuvert ? 'fixed inset-x-0 bottom-0 top-[calc(57px+env(safe-area-inset-top))] z-30' : ''} lg:static`} aria-label="Ticket en cours">
         <button type="button" className="flex min-h-14 items-center justify-between px-4 font-bold lg:hidden" onClick={() => setTicketOuvert((o) => !o)}>
           <span>Ticket · {nbArticles} article(s)</span>
           <span className="flex items-center gap-2 chiffre">{formatEuro(calcul?.totalTtcCents ?? 0)} {ticketOuvert ? <ChevronDown /> : <ChevronUp />}</span>
@@ -308,7 +314,7 @@ export function Caisse() {
             <Bouton variante="secondaire" className="flex-col gap-0 px-1 text-xs" disabled={!reseau.enLigne} onClick={() => setModale('historique')}><History className="h-5 w-5" />Tickets</Bouton>
             <Bouton variante="secondaire" className="flex-col gap-0 px-1 text-xs" disabled={!reseau.enLigne} onClick={() => setModale('tiroir')}><Archive className="h-5 w-5" />Tiroir</Bouton>
           </div>
-          <div className="flex gap-2 p-2">
+          <div className="flex gap-2 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             <Bouton variante="secondaire" grand disabled={!panier.lignes.length} onClick={() => setPanier(panierVide(panier.modeConso))} aria-label="Vider le ticket"><Trash2 /></Bouton>
             <Bouton variante="succes" grand className="flex-1 text-2xl" disabled={!calcul || panier.lignes.some((l) => { const p = produits.get(l.produitId); return !p || !p.actif; })} onClick={() => setModale('paiement')}>
               Encaisser {calcul ? formatEuro(calcul.totalTtcCents) : ''}
@@ -351,7 +357,14 @@ export function Caisse() {
         </Modale>
       )}
       {impression && (
-        <Imprimer onTermine={() => setImpression(null)}>
+        <Imprimer
+          onTermine={() => setImpression(null)}
+          epos={() => {
+            // Tiroir ouvert automatiquement après un encaissement en espèces (pas sur un duplicata).
+            const tiroir = !impression.duplicata && lireReglages().tiroirAuto && impression.ticket.paiements.some((p) => p.mode === 'ESPECES');
+            return documentTicket(impression.ticket, catalogue.etablissement, { duplicata: impression.duplicata, tiroir });
+          }}
+        >
           <TicketImprime ticket={impression.ticket} etablissement={catalogue.etablissement} duplicata={impression.duplicata} />
         </Imprimer>
       )}

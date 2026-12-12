@@ -9,12 +9,21 @@ export default defineConfig({
       },
       {
         extends: true,
+        test: { name: 'web', include: ['apps/web/tests/**/*.test.ts'], environment: 'node' },
+      },
+      {
+        extends: true,
         test: {
           name: 'api',
           include: ['apps/api/tests/**/*.test.ts'],
           environment: 'node',
           globalSetup: ['apps/api/tests/setup-db.ts'],
-          env: { DATABASE_URL: 'file:./test.db', JWT_SECRET: 'test', PIN_PEPPER: 'dev-pin-pepper-a-changer' },
+          env: {
+            DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://postgres@localhost:5432/gustosys_test',
+            DATABASE_URL_UNPOOLED: process.env.TEST_DATABASE_URL ?? 'postgresql://postgres@localhost:5432/gustosys_test',
+            JWT_SECRET: 'test',
+            PIN_PEPPER: 'dev-pin-pepper-a-changer',
+          },
           testTimeout: 30_000,
           hookTimeout: 120_000,
           fileParallelism: false,

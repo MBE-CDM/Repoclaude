@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icone.svg'],
+      includeAssets: ['icone.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'GustoSys — Caisse',
         short_name: 'GustoSys',
@@ -16,7 +16,8 @@ export default defineConfig({
         theme_color: '#B91C1C',
         background_color: '#0f172a',
         display: 'standalone',
-        orientation: 'landscape',
+        // Paysage conseillé sur tablette ; libre sur iPhone (portrait).
+        orientation: 'any',
         start_url: '/caisse',
         icons: [
           { src: '/icone-192.png', sizes: '192x192', type: 'image/png' },

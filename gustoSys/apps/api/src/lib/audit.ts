@@ -1,7 +1,7 @@
 import { hashChaine, HASH_GENESE } from '@gustosys/shared/hash';
 import type { ActionAudit } from '@gustosys/shared';
 import { prisma, type Tx } from '../db';
-import { sequentiel } from './verrou';
+import { sequentiel, verrouiller } from './verrou';
 
 export function contenuAudit(e: { sequence: number; action: string; utilisateurId: number | null; cible: string | null; detailsJson: string; createdAt: Date }) {
   return {
@@ -15,6 +15,7 @@ export function contenuAudit(e: { sequence: number; action: string; utilisateurI
 }
 
 async function inserer(tx: Tx, action: ActionAudit, utilisateurId: number | null, cible: string | null, details: unknown, date?: Date) {
+  await verrouiller(tx, 'chaine');
   const dernier = await tx.journalAudit.findFirst({ orderBy: { sequence: 'desc' } });
   const sequence = (dernier?.sequence ?? 0) + 1;
   const hashPrecedent = dernier?.hash ?? HASH_GENESE;

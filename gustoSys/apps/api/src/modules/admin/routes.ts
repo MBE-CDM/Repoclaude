@@ -7,7 +7,7 @@ import { auditer } from '../../lib/audit';
 import { exiger, session } from '../../middleware/auth';
 import { hacherPin } from '../auth/service';
 import { centsPositif, couleur, id, milli, tauxBp, texte } from '../../lib/zod';
-import { uploader } from '../../lib/upload';
+import { enregistrerFichier, supprimerFichier, uploader } from '../../lib/upload';
 import { catalogueComplet, ficheProduit } from './catalogue';
 
 export const adminRoutes = Router();
@@ -306,9 +306,13 @@ adminRoutes.delete('/produits/:id', exiger('catalogue'), h(async (req, res) => {
   res.status(204).end();
 }));
 
-adminRoutes.post('/produits/:id/photo', exiger('catalogue'), uploader('produits', true).single('photo'), h(async (req, res) => {
+adminRoutes.post('/produits/:id/photo', exiger('catalogue'), uploader(true).single('photo'), h(async (req, res) => {
   if (!req.file) throw new HttpError(400, 'Aucun fichier reçu');
-  const p = await prisma.produit.update({ where: { id: id.parse(req.params.id) }, data: { photoUrl: `/api/fichiers/produits/${req.file.filename}` } });
+  const pid = id.parse(req.params.id);
+  const avant = await prisma.produit.findUniqueOrThrow({ where: { id: pid } });
+  const nom = await enregistrerFichier(req.file, 'PRODUIT');
+  const p = await prisma.produit.update({ where: { id: pid }, data: { photoUrl: `/api/fichiers/produits/${nom}` } });
+  if (avant.photoUrl?.startsWith('/api/fichiers/produits/')) await supprimerFichier(avant.photoUrl.split('/').pop());
   res.json({ photoUrl: p.photoUrl });
 }));
 

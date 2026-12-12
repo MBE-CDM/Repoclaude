@@ -1,15 +1,19 @@
 // GustoSys — schéma de données
 // Conventions : montants en centimes (Int), taux en points de base (1000 = 10 %),
 // quantités de stock en millièmes d'unité (0,120 kg = 120 ; 1 pièce = 1000).
-// Les « enums » sont des String validées côté code (SQLite).
+// Les « enums » sont des String validées côté code (portabilité).
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // « native » pour le poste de dev, rhel-openssl-3.0.x pour les fonctions Vercel (Amazon Linux 2023).
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // Neon : URL « poolée » pour l'application, URL directe pour les migrations.
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 // ───────────── Établissement & utilisateurs ─────────────
@@ -404,4 +408,27 @@ model Charge {
   periodicite    String // PONCTUELLE | MENSUELLE | ANNUELLE
   justificatif   String?
   createdAt      DateTime @default(now())
+}
+
+// ───────────── Fichiers (photos, justificatifs, archives) ─────────────
+// Stockés en base : l'hébergement serverless n'a pas de disque persistant.
+
+model Fichier {
+  nom       String   @id
+  categorie String // PRODUIT | JUSTIFICATIF | ARCHIVE
+  mime      String
+  taille    Int
+  contenu   Bytes
+  createdAt DateTime @default(now())
+
+  @@index([categorie])
+}
+
+// ───────────── Anti-force brute (partagé entre instances) ─────────────
+
+model TentativeConnexion {
+  cle       String   @id
+  echecs    Int      @default(0)
+  bloqueJusqua DateTime?
+  updatedAt DateTime @updatedAt
 }

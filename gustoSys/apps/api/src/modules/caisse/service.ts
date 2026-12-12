@@ -7,7 +7,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma, type Tx } from '../../db';
 import { HttpError } from '../../lib/erreurs';
 import { auditer } from '../../lib/audit';
-import { sequentiel } from '../../lib/verrou';
+import { sequentiel, verrouiller } from '../../lib/verrou';
 import { catalogueComplet } from '../admin/catalogue';
 import { mouvementStock } from '../stock/service';
 
@@ -186,6 +186,7 @@ export interface DonneesTicket {
 
 /** Insère un ticket chaîné. À appeler dans une transaction ouverte sous le verrou « chaine ». */
 export async function inscrireTicket(tx: Tx, d: DonneesTicket, chaine?: { sequence: number; hash: string }) {
+  if (!chaine) await verrouiller(tx, 'chaine');
   const dernier = chaine ?? (await tx.ticket.findFirst({ orderBy: { sequence: 'desc' }, select: { sequence: true, hash: true } }));
   const sequence = (dernier?.sequence ?? 0) + 1;
   const hashPrecedent = dernier?.hash ?? HASH_GENESE;

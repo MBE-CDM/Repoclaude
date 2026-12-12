@@ -5,6 +5,7 @@ import { Alerte, Badge, Bouton, Chargement, EnTetePage, Kpi, Modale, Onglets } f
 import { api, messageErreur } from '../../lib/api';
 import { useDonnees } from '../../lib/useDonnees';
 import type { Etablissement } from '../../lib/types';
+import { documentCloture } from '../../lib/imprimante';
 import { Imprimer } from '../caisse/Impression';
 
 interface Synthese {
@@ -193,7 +194,7 @@ export default function Cloture() {
         </Modale>
       )}
       {aImprimer && etab.donnees && (
-        <Imprimer onTermine={() => setAImprimer(null)}><TicketZ c={aImprimer} e={etab.donnees} /></Imprimer>
+        <Imprimer onTermine={() => setAImprimer(null)} epos={() => documentCloture(aImprimer, etab.donnees!)}><TicketZ c={aImprimer} e={etab.donnees} /></Imprimer>
       )}
     </div>
   );

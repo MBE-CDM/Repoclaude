@@ -8,7 +8,7 @@ import { exiger, lireValidation, session, type Session } from '../../middleware/
 import { centsPositif, id, jour, texte } from '../../lib/zod';
 import { catalogueComplet } from '../admin/catalogue';
 import { annulerTicket, enregistrerVente, includeTicket, jourCourant, sessionOuverte } from './service';
-import { sequentiel } from '../../lib/verrou';
+import { verrouiller } from '../../lib/verrou';
 
 export const caisseRoutes = Router();
 caisseRoutes.use(exiger('caisse'));
@@ -61,13 +61,14 @@ caisseRoutes.get('/session', h(async (_req, res) => {
 caisseRoutes.post('/session/ouvrir', h(async (req, res) => {
   const { fondCaisseCents } = z.object({ fondCaisseCents: centsPositif }).parse(req.body);
   const moi = session(req);
-  const s = await sequentiel('session', async () => {
-    const ouverte = await sessionOuverte();
+  const s = await prisma.$transaction(async (tx) => {
+    await verrouiller(tx, 'session');
+    const ouverte = await sessionOuverte(tx);
     if (ouverte) throw new HttpError(409, `La caisse est déjà ouverte depuis le ${ouverte.dateJour}`);
     const jour = jourCourant();
-    const dejaClos = await prisma.cloture.findUnique({ where: { type_periode: { type: 'JOUR', periode: jour } } });
+    const dejaClos = await tx.cloture.findUnique({ where: { type_periode: { type: 'JOUR', periode: jour } } });
     if (dejaClos) throw new HttpError(409, 'La journée a déjà été clôturée (ticket Z émis)');
-    return prisma.sessionCaisse.create({ data: { dateJour: jour, ouvertParId: moi.uid, fondCaisseCents } });
+    return tx.sessionCaisse.create({ data: { dateJour: jour, ouvertParId: moi.uid, fondCaisseCents } });
   });
   await auditer('OUVERTURE_CAISSE', moi.uid, `session:${s.id}`, { fondCaisseCents });
   res.status(201).json(s);

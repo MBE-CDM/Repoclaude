@@ -34,7 +34,7 @@ export function Modale({ titre, onFermer, children, large, pied }: { titre: Reac
       <div
         role="dialog"
         aria-modal="true"
-        className={`flex max-h-[96vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900 sm:rounded-3xl ${large === 'xl' ? 'sm:max-w-5xl' : large ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+        className={`flex max-h-[92dvh] w-full min-w-0 flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900 sm:rounded-3xl ${large === 'xl' ? 'sm:max-w-5xl' : large ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <h2 className="text-lg font-bold">{titre}</h2>
@@ -43,7 +43,7 @@ export function Modale({ titre, onFermer, children, large, pied }: { titre: Reac
           </Bouton>
         </div>
         <div className="flex-1 overflow-y-auto p-5">{children}</div>
-        {pied && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">{pied}</div>}
+        {pied && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-slate-800">{pied}</div>}
       </div>
     </div>
   );
@@ -73,14 +73,14 @@ export function Alerte({ type = 'erreur', children }: { type?: 'erreur' | 'info'
 
 export function Onglets<T extends string>({ valeur, onChange, options }: { valeur: T; onChange: (v: T) => void; options: { valeur: T; libelle: ReactNode }[] }) {
   return (
-    <div className="flex flex-wrap gap-1 rounded-2xl bg-slate-200 p-1 dark:bg-slate-800" role="tablist">
+    <div className="flex gap-1 overflow-x-auto rounded-2xl bg-slate-200 p-1 dark:bg-slate-800 sm:flex-wrap" role="tablist">
       {options.map((o) => (
         <button
           key={o.valeur}
           role="tab"
           aria-selected={valeur === o.valeur}
           onClick={() => onChange(o.valeur)}
-          className={`min-h-tactile rounded-xl px-4 text-sm font-semibold transition ${valeur === o.valeur ? 'bg-white text-slate-900 shadow dark:bg-slate-950 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}
+          className={`min-h-tactile shrink-0 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition ${valeur === o.valeur ? 'bg-white text-slate-900 shadow dark:bg-slate-950 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}
         >
           {o.libelle}
         </button>

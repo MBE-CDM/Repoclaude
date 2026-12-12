@@ -1,14 +1,12 @@
 import { Router } from 'express';
-import path from 'node:path';
-import fs from 'node:fs';
 import { z } from 'zod';
 import { ACTIONS_AUDIT } from '@gustosys/shared';
-import { config } from '../../config';
 import { prisma } from '../../db';
 import { h, HttpError } from '../../lib/erreurs';
 import { auditer } from '../../lib/audit';
 import { exiger, session } from '../../middleware/auth';
 import { jour } from '../../lib/zod';
+import { servirFichier } from '../../lib/upload';
 import { creerArchive, verifierArchive, verifierIntegrite } from './service';
 
 export const conformiteRoutes = Router();
@@ -35,12 +33,7 @@ conformiteRoutes.post('/archives', h(async (req, res) => {
 conformiteRoutes.get('/archives/:base/verifier', h(async (req, res) => {
   const base = String(req.params.base);
   if (!/^archive_[\d-]+_[\d-]+_\d+$/.test(base)) throw new HttpError(400, 'Nom d’archive invalide');
-  res.json(verifierArchive(base));
+  res.json(await verifierArchive(base));
 }));
 
-conformiteRoutes.get('/archives/fichier/:nom', h(async (req, res) => {
-  const nom = path.basename(String(req.params.nom));
-  const chemin = path.join(config.dossierArchives, nom);
-  if (!fs.existsSync(chemin)) throw new HttpError(404, 'Fichier introuvable');
-  res.download(chemin);
-}));
+conformiteRoutes.get('/archives/fichier/:nom', h(servirFichier('ARCHIVE', { telechargement: true })));

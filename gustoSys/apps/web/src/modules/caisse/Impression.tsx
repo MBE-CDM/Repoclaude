@@ -1,11 +1,33 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { formatDateHeure, formatEuro, formatJour, formatTaux, LIBELLES_MODE_CONSO, LIBELLES_PAIEMENT, type ModePaiement } from '@gustosys/shared';
 import type { Etablissement, TicketApi } from '../../lib/types';
+import { envoyer, eposActif, type DocumentEpos } from '../../lib/imprimante';
 
-/** Rend un contenu dans la zone d'impression puis lance l'impression du navigateur. */
-export function Imprimer({ children, onTermine }: { children: ReactNode; onTermine: () => void }) {
+/**
+ * Imprime un document :
+ * - sur l'imprimante thermique réseau (ePOS) si elle est configurée sur cet appareil et que `epos` est fourni ;
+ * - sinon (ou si l'imprimante est injoignable) via l'impression du navigateur (AirPrint sur iPhone).
+ */
+export function Imprimer({ children, onTermine, epos }: { children: ReactNode; onTermine: () => void; epos?: () => DocumentEpos }) {
+  const [navigateur, setNavigateur] = useState(!epos || !eposActif());
+  // Un ticket ne doit partir qu'une fois vers l'imprimante, même si l'effet est rejoué (StrictMode, re-rendu).
+  const envoye = useRef(false);
+  const fin = useRef(onTermine);
+  fin.current = onTermine;
   useEffect(() => {
+    if (navigateur || envoye.current) return;
+    envoye.current = true;
+    envoyer(epos!())
+      .then(() => fin.current())
+      .catch((e: Error) => {
+        window.dispatchEvent(new CustomEvent('gusto:imprimante-erreur', { detail: `${e.message} Impression via le navigateur.` }));
+        setNavigateur(true);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigateur]);
+  useEffect(() => {
+    if (!navigateur) return;
     const fin = () => onTermine();
     window.addEventListener('afterprint', fin);
     const t = setTimeout(() => window.print(), 150);
@@ -13,8 +35,8 @@ export function Imprimer({ children, onTermine }: { children: ReactNode; onTermi
       clearTimeout(t);
       window.removeEventListener('afterprint', fin);
     };
-  }, [onTermine]);
-  return createPortal(children, document.getElementById('zone-impression')!);
+  }, [navigateur, onTermine]);
+  return navigateur ? createPortal(children, document.getElementById('zone-impression')!) : null;
 }
 
 const ligneStyle = 'flex justify-between gap-2';

@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma, type Tx } from '../../db';
 import { HttpError } from '../../lib/erreurs';
 import { auditer } from '../../lib/audit';
-import { sequentiel } from '../../lib/verrou';
+import { sequentiel, verrouiller } from '../../lib/verrou';
 
 export interface Synthese {
   nbTickets: number;
@@ -110,6 +110,7 @@ export function contenuCloture(c: {
 type DonneesCloture = Omit<Parameters<typeof contenuCloture>[0], 'sequence' | 'createdAt'>;
 
 export async function inscrireCloture(tx: Tx, d: DonneesCloture, createdAt = new Date()) {
+  await verrouiller(tx, 'chaine');
   const dernier = await tx.cloture.findFirst({ orderBy: { sequence: 'desc' } });
   const sequence = (dernier?.sequence ?? 0) + 1;
   const hashPrecedent = dernier?.hash ?? HASH_GENESE;

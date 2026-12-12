@@ -270,3 +270,34 @@ describe('Charges, marges, tableau de bord et exports', () => {
     expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
   });
 });
+
+describe('Exécution multi-instances (PostgreSQL)', () => {
+  it('des écritures chaînées concurrentes ne cassent jamais la chaîne (verrou consultatif)', async () => {
+    const { auditer } = await import('../src/lib/audit');
+    // Transactions parallèles sans file en mémoire : seul le verrou PostgreSQL les sérialise.
+    await Promise.all(Array.from({ length: 15 }, (_, i) => prisma.$transaction((tx) => auditer('EXPORT', null, `concurrence:${i}`, { i }, tx))));
+    const lignes = await prisma.journalAudit.findMany({ select: { sequence: true }, orderBy: { sequence: 'asc' } });
+    expect(new Set(lignes.map((l) => l.sequence)).size).toBe(lignes.length);
+    const v = await request(app).get('/api/conformite/verifier').set(auth('admin'));
+    expect(v.body.audit.valide).toBe(true);
+  });
+
+  it('les photos produits sont stockées en base et servies par l’API', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+    const r = await request(app).post(`/api/admin/produits/${produit('Cookie').id}/photo`).set(auth('admin')).attach('photo', png, { filename: 'cookie.png', contentType: 'image/png' });
+    expect(r.status).toBe(200);
+    const f = await request(app).get(r.body.photoUrl);
+    expect(f.status).toBe(200);
+    expect(f.headers['content-type']).toBe('image/png');
+    expect(Buffer.compare(f.body, png)).toBe(0);
+  });
+
+  it('bloque la connexion après 5 PIN erronés (compteur partagé en base)', async () => {
+    await prisma.tentativeConnexion.deleteMany();
+    for (let i = 0; i < 5; i++) expect((await request(app).post('/api/auth/login').send({ pin: '9999' })).status).toBe(401);
+    const r = await request(app).post('/api/auth/login').send({ pin: '1234' });
+    expect(r.status).toBe(429);
+    expect(await prisma.tentativeConnexion.count()).toBe(1);
+    await prisma.tentativeConnexion.deleteMany();
+  });
+});

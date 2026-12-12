@@ -12,26 +12,26 @@ export async function trouverParPin(pin: string) {
   return { uid: u.id, nom: u.nom, role: u.role as Role };
 }
 
-/** Anti-force brute : 5 échecs → blocage 60 s par adresse. 10 000 PIN possibles seulement. */
-const echecs = new Map<string, { n: number; jusqua: number }>();
+/**
+ * Anti-force brute : 5 échecs → blocage 60 s par adresse (10 000 PIN possibles seulement).
+ * Compteur en base pour être partagé entre toutes les instances serverless.
+ */
+const SEUIL = 5;
+const BLOCAGE_MS = 60_000;
 
-export function estBloque(cle: string): number {
-  const e = echecs.get(cle);
-  if (!e) return 0;
-  const reste = e.jusqua - Date.now();
+export async function estBloque(cle: string): Promise<number> {
+  const e = await prisma.tentativeConnexion.findUnique({ where: { cle } });
+  const reste = (e?.bloqueJusqua?.getTime() ?? 0) - Date.now();
   return reste > 0 ? Math.ceil(reste / 1000) : 0;
 }
 
-export function noterEchec(cle: string) {
-  const e = echecs.get(cle) ?? { n: 0, jusqua: 0 };
-  e.n += 1;
-  if (e.n >= 5) {
-    e.jusqua = Date.now() + 60_000;
-    e.n = 0;
+export async function noterEchec(cle: string) {
+  const e = await prisma.tentativeConnexion.upsert({ where: { cle }, create: { cle, echecs: 1 }, update: { echecs: { increment: 1 } } });
+  if (e.echecs >= SEUIL) {
+    await prisma.tentativeConnexion.update({ where: { cle }, data: { echecs: 0, bloqueJusqua: new Date(Date.now() + BLOCAGE_MS) } });
   }
-  echecs.set(cle, e);
 }
 
-export function reinitialiserEchecs(cle: string) {
-  echecs.delete(cle);
+export async function reinitialiserEchecs(cle: string) {
+  await prisma.tentativeConnexion.deleteMany({ where: { cle } });
 }

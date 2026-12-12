@@ -16,18 +16,35 @@ Caisse enregistreuse web pour un snack (pizzas, sandwichs, tacos). Elle tourne s
 
 ## Démarrage rapide
 
-Prérequis : **Node.js ≥ 20** et npm.
+### Tester tout de suite (en ligne, iPhone compris)
+
+L'application est déployée sur Vercel (base PostgreSQL Neon, région Francfort, fonctions à Paris) :
+**https://gustosys.vercel.app**
+
+Sur iPhone :
+1. Ouvrez le lien dans **Safari** (pas Chrome : seule l'installation depuis Safari donne une vraie application plein écran).
+2. Touchez **Partager** → **Sur l'écran d'accueil** → **Ajouter**.
+3. Lancez **GustoSys** depuis l'écran d'accueil et connectez-vous avec un PIN de démonstration (ci-dessous).
+
+En portrait, le ticket en cours se replie en bas de l'écran : touchez « Ticket · n article(s) » pour l'ouvrir et encaisser. Sur iPad ou tablette en paysage, catalogue et ticket sont côte à côte.
+
+> Les PIN de démonstration sont publics : avant toute utilisation réelle, changez-les (Administration → Utilisateurs) ou supprimez ces comptes.
+
+### Développement local
+
+Prérequis : **Node.js ≥ 20**, npm et une base **PostgreSQL** : une branche Neon de développement, ou un Postgres local, par exemple `docker run -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16`.
 
 ```bash
 cd gustoSys
 npm install
+cp .env.example .env    # puis renseignez DATABASE_URL / DATABASE_URL_UNPOOLED si besoin
 npm run dev
 ```
 
 `npm run dev` fait tout, en une seule commande :
 1. Crée `.env` avec des secrets aléatoires s'il n'existe pas.
 2. Applique les migrations Prisma.
-3. Au premier lancement, charge le jeu de démonstration : 30 jours de ventes, environ 3 200 tickets.
+3. Si la base est vide, charge le jeu de démonstration : 30 jours de ventes, environ 3 200 tickets.
 4. Lance l'API (http://localhost:3001) et l'interface (**http://localhost:5173**).
 
 ### Comptes de démonstration
@@ -43,21 +60,55 @@ npm run dev
 
 | Commande             | Effet |
 |----------------------|-------|
-| `npm test`           | Tous les tests Vitest (calculs partagés + API sur une base de test jetable) |
+| `npm test`           | Tous les tests Vitest. Les tests d'API utilisent une base PostgreSQL de test (`TEST_DATABASE_URL`, par défaut `postgresql://postgres@localhost:5432/gustosys_test`), **vidée** à chaque lancement |
 | `npm run typecheck`  | Vérification TypeScript de tous les paquets |
-| `npm run build`      | Build de production de l'interface (PWA) ; l'API sert alors `apps/web/dist` |
-| `npm run db:seed`    | Recharge les données de démonstration (**efface** la base locale) |
+| `npm run build`      | Build de production ; `npm start -w @gustosys/api` sert alors API + interface |
+| `npm run vercel-build` | Build Vercel (voir « Déploiement ») |
+| `npm run db:seed`    | Recharge les données de démonstration (**efface** la base visée par `.env`) |
 | `npm run db:reset`   | Réinitialise la base (migrations + seed) : **destructif** |
 
-### Installer sur tablette (PWA)
+---
 
-1. Sur le réseau local, ouvrez `http://<ip-du-poste>:5173` depuis Chrome ou Safari.
-2. Choisissez « Ajouter à l'écran d'accueil ».
-3. L'application s'ouvre alors en plein écran, en paysage, directement sur la caisse.
+## Déploiement (GitHub → Vercel → Neon)
 
-Pour la production :
-- lancez `npm run build`, puis `npm start -w @gustosys/api` ;
-- servez en **HTTPS**, sans quoi le service worker et le mode hors ligne ne fonctionnent pas hors `localhost`.
+- Le projet Vercel **gustosys** est relié au dépôt GitHub, dossier racine `gustoSys`. Chaque push déclenche un déploiement : branche `main` en production, autres branches en préversion.
+- La base **Neon** est connectée au projet par l'intégration Vercel (onglet *Storage*). Elle fournit `DATABASE_URL` (connexion poolée, utilisée par l'application) et `DATABASE_URL_UNPOOLED` (connexion directe, utilisée par les migrations).
+- Secrets du projet Vercel, générés aléatoirement et chiffrés : `JWT_SECRET`, `PIN_PEPPER`, `ARCHIVE_SECRET`, `SEED_SECRET`. En production, l'API refuse de démarrer si l'un des trois premiers manque.
+- `npm run vercel-build` (`scripts/vercel-build.mjs`) produit la sortie *Build Output API* :
+  1. `prisma generate` puis `prisma migrate deploy` (migrations appliquées automatiquement) ;
+  2. build Vite de la PWA → fichiers statiques servis par le CDN ;
+  3. API Express empaquetée par esbuild en **une fonction** (`/api/*`, région `fra1`), ses dépendances natives (moteur Prisma, polices pdfkit) étant tracées par `@vercel/nft`.
+- **Jeu de démonstration en production** : `POST /api/interne/initialiser-demo` avec l'en-tête `X-Seed-Secret: <SEED_SECRET>`. La route ne fonctionne que si la base est **vide** : elle ne peut jamais effacer de données. Sans `SEED_SECRET`, elle n'existe pas (404).
+
+Adaptations au serverless :
+- **Plusieurs instances en parallèle** : les écritures chaînées (tickets, journal, clôtures) sont sérialisées par un verrou consultatif PostgreSQL (`pg_advisory_xact_lock`), et non plus par un verrou en mémoire. Un test vérifie que 15 écritures concurrentes gardent la chaîne intacte.
+- **Pas de disque persistant** : photos produits, justificatifs et archives signées sont stockés en base (table `Fichier`).
+- **Anti-force brute** : le compteur d'échecs de PIN est stocké en base, donc partagé entre les instances.
+- **Taille des réponses** (4,5 Mo maximum) : les réponses sont compressées en gzip ; une archive JSON de 30 jours passe de 7 Mo à moins de 1 Mo.
+
+---
+
+## Imprimante thermique et tiroir-caisse
+
+Les réglages se font **par appareil**, dans Administration → **Imprimante**.
+
+| Mode | Fonctionnement |
+|------|----------------|
+| **Navigateur** (par défaut) | Ticket 80 mm via l'impression du système : AirPrint sur iPhone/iPad, ou PDF. |
+| **Imprimante réseau ePOS** | Envoi direct à une imprimante **Epson compatible ePOS-Print** (TM-m30, TM-m30III, TM-T20III, TM-T88VI/VII…) sur le même Wi-Fi, sans logiciel intermédiaire. Cela fonctionne donc aussi depuis un iPhone. L'imprimante pilote le **tiroir-caisse** branché sur son port DK. |
+
+Comportement en mode ePOS :
+- **tickets et ticket Z** sont imprimés en texte 48, 42 ou 32 colonnes, avec coupe du papier ;
+- le **tiroir s'ouvre** après un paiement en espèces (désactivable) et depuis le bouton **Tiroir**. Chaque ouverture reste journalisée dans l'audit ;
+- si l'imprimante est injoignable, un bandeau l'indique et le ticket part automatiquement par l'impression du navigateur : aucune vente n'est bloquée ;
+- un ticket n'est jamais envoyé deux fois.
+
+Mise en service :
+1. Sur l'imprimante (page Epson *Web Config*), activez **ePOS-Print** et **HTTPS**. Notez son adresse IP, imprimée sur le ticket d'état.
+2. Sur chaque appareil : choisissez le mode ePOS, saisissez l'IP, puis **ouvrez une fois `https://<ip>`** dans Safari et acceptez le certificat de l'imprimante.
+3. Touchez **Imprimer un test**, puis **Tester le tiroir**.
+
+L'application étant servie en HTTPS, le navigateur interdit d'appeler une imprimante en HTTP simple : le HTTPS de l'imprimante est indispensable.
 
 ---
 
@@ -205,7 +256,8 @@ Ce qui manque pour une certification NF525 (liste non exhaustive) :
 ```
 gustoSys/
 ├── package.json              workspaces npm, script dev unique
-├── vitest.config.ts          projets de tests « calculs » et « api »
+├── vitest.config.ts          projets de tests « calculs », « web » et « api »
+├── scripts/vercel-build.mjs  build de déploiement Vercel (Build Output API)
 ├── packages/shared/          calculs purs partagés (TS source)
 │   ├── src/money.ts          centimes, arrondis, formatage « 12,50 € »
 │   ├── src/tva.ts            HT/TVA par ligne, ventilation des formules
@@ -217,20 +269,22 @@ gustoSys/
 │   ├── src/dates.ts          dates Europe/Paris
 │   ├── src/hash.ts           JSON canonique, chaînage SHA-256, HMAC (Node uniquement)
 │   └── tests/
-├── apps/api/                 Express + Prisma + SQLite
+├── apps/api/                 Express + Prisma + PostgreSQL (Neon)
 │   ├── prisma/schema.prisma  modèle de données
 │   ├── prisma/migrations/
-│   ├── prisma/seed.ts        jeu de démonstration (30 jours)
+│   ├── prisma/seed.ts        jeu de démonstration en ligne de commande
+│   ├── src/seed/demo.ts      génération des 30 jours de démonstration
+│   ├── src/vercel.ts         point d'entrée de la fonction serverless
 │   ├── src/modules/<module>/ routes.ts + service.ts par module :
 │   │                         auth, admin, stock, caisse, cloture, conformite,
-│   │                         charges, marges, dashboard, exports
+│   │                         charges, marges, dashboard, exports, interne
 │   ├── src/middleware/auth.ts  JWT de session + jeton de validation responsable
-│   ├── src/lib/              erreurs, audit chaîné, verrou, CSV, upload
+│   ├── src/lib/              erreurs, audit chaîné, verrou PostgreSQL, CSV, fichiers en base
 │   └── tests/api.test.ts     tests d'intégration (base de test jetable)
 └── apps/web/                 React 18 + Vite + Tailwind + PWA
     └── src/
         ├── components/       UI tactile (boutons ≥ 48 px), pavé PIN, graphiques
-        ├── lib/              client API, session, hors ligne, thème
+        ├── lib/              client API, session, hors ligne, thème, imprimante ePOS
         └── modules/<module>/ caisse, cloture, stock, charges, marges,
                               dashboard, admin, auth
 ```
@@ -242,10 +296,11 @@ gustoSys/
 - **Prix** : tous recalculés côté serveur ; un prix envoyé par le client est ignoré.
 
 **Variables d'environnement** (`.env`, voir `.env.example`) :
-- `DATABASE_URL`
+- `DATABASE_URL` et `DATABASE_URL_UNPOOLED`
 - `JWT_SECRET`
 - `PIN_PEPPER`
 - `ARCHIVE_SECRET`
+- `SEED_SECRET` (production, facultatif)
 - `API_PORT`
 
 Ne changez pas `PIN_PEPPER` après coup : les PIN existants deviendraient invalides.
@@ -268,14 +323,17 @@ npm test
 - chaînage et vérification ;
 - lissage des charges.
 
-**API**, sur une base SQLite de test recréée à chaque lancement :
+**Interface** : mise en page des tickets ePOS (largeur, troncature, double largeur, échappement XML, tiroir).
+
+**API**, sur une base PostgreSQL de test réinitialisée à chaque lancement :
 - droits par rôle ;
 - vente, remise avec PIN responsable et annulation négative ;
 - immutabilité (update/delete refusés) ;
 - clôtures Z et mensuelles ;
 - détection d'altération de la chaîne ;
 - archive signée ;
-- charges, marges, tableau de bord, exports.
+- charges, marges, tableau de bord, exports ;
+- écritures concurrentes (verrou PostgreSQL), fichiers en base, blocage après 5 PIN erronés.
 
 ---
 
@@ -287,5 +345,6 @@ npm test
 - **Charges** : les charges annuelles et trimestrielles sont lissées par mois, et le premier et le dernier mois sont proratisés.
 - **Coût matière** : calculé au prix d'achat courant de l'ingrédient. Le coût réel de chaque ticket est figé au moment de la vente.
 - **Numérotation hors ligne** : le numéro provisoire diffère du numéro définitif. Les deux figurent sur le ticket synchronisé, mais le ticket papier imprimé hors ligne ne porte que le provisoire.
-- **Impression** : l'impression passe par le navigateur (`@page 80mm`). Pour une imprimante thermique ESC/POS, avec ouverture automatique du tiroir, il faudra un pont local : QZ Tray, ou une imprimante réseau compatible ePOS.
-- **Base** : SQLite convient à un point de vente. Pour plusieurs caisses en simultané, passez Prisma sur PostgreSQL (changement de `provider`).
+- **Imprimante** : seul le protocole Epson ePOS-Print est géré en direct. Il a été validé contre un simulateur, pas sur une imprimante physique : faites un test d'impression avant le premier service. Les imprimantes Star (WebPRNT) ou USB passent par le mode navigateur.
+- **Hors ligne sur iPhone** : iOS peut vider le stockage d'une PWA restée inutilisée plusieurs semaines. Synchronisez avant de fermer l'application (indicateur « n à envoyer » à zéro).
+- **Hébergement gratuit** : Neon (offre gratuite) met la base en veille après 5 minutes d'inactivité ; la première requête suivante prend environ 1 seconde.

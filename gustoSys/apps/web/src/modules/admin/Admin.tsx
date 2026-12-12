@@ -8,8 +8,9 @@ import { useDonnees } from '../../lib/useDonnees';
 import { useSession } from '../../lib/session';
 import type { Etablissement } from '../../lib/types';
 import { AdminProduits } from './Produits';
+import { ReglagesImprimanteForm } from './Imprimante';
 
-type Onglet = 'produits' | 'categories' | 'options' | 'fournisseurs' | 'utilisateurs' | 'etablissement' | 'conformite' | 'exports';
+type Onglet = 'produits' | 'categories' | 'options' | 'fournisseurs' | 'utilisateurs' | 'etablissement' | 'imprimante' | 'conformite' | 'exports';
 const LIB_ROLE: Record<Role, string> = { ADMIN: 'Administrateur', MANAGER: 'Manager', SERVEUR: 'Serveur' };
 
 function Categories() {
@@ -343,6 +344,7 @@ export default function Admin() {
     { valeur: 'fournisseurs', libelle: 'Fournisseurs', ok: peut('stockEcriture') },
     { valeur: 'utilisateurs', libelle: 'Utilisateurs', ok: peut('utilisateurs') },
     { valeur: 'etablissement', libelle: 'Établissement', ok: peut('parametres') },
+    { valeur: 'imprimante', libelle: 'Imprimante', ok: peut('catalogue') },
     { valeur: 'conformite', libelle: 'Conformité', ok: peut('conformite') },
     { valeur: 'exports', libelle: 'Exports', ok: peut('statistiques') },
   ];
@@ -356,6 +358,7 @@ export default function Admin() {
       {onglet === 'fournisseurs' && <Fournisseurs />}
       {onglet === 'utilisateurs' && peut('utilisateurs') && <Utilisateurs />}
       {onglet === 'etablissement' && peut('parametres') && <EtablissementForm />}
+      {onglet === 'imprimante' && <ReglagesImprimanteForm />}
       {onglet === 'conformite' && <Conformite />}
       {onglet === 'exports' && <Exports />}
     </div>

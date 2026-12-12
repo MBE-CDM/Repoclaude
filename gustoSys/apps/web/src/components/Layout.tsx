@@ -42,9 +42,27 @@ export function Layout() {
     };
   }, []);
 
+  // Avertissement non bloquant quand l'imprimante réseau est injoignable (repli sur le navigateur).
+  const [alerteImprimante, setAlerteImprimante] = useState<string | null>(null);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const surErreur = (e: Event) => {
+      setAlerteImprimante((e as CustomEvent<string>).detail);
+      clearTimeout(t);
+      t = setTimeout(() => setAlerteImprimante(null), 8000);
+    };
+    window.addEventListener('gusto:imprimante-erreur', surErreur);
+    return () => window.removeEventListener('gusto:imprimante-erreur', surErreur);
+  }, []);
+
   return (
     <div className="flex min-h-[100dvh] flex-col">
-      <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-slate-200 bg-white/95 px-2 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 print:hidden">
+      {alerteImprimante && (
+        <div role="alert" className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-[60] rounded-2xl bg-amber-400 p-3 text-sm font-semibold text-slate-950 shadow-xl sm:left-auto sm:w-96" onClick={() => setAlerteImprimante(null)}>
+          {alerteImprimante}
+        </div>
+      )}
+      <header className="sticky top-0 z-40 flex items-center gap-2 pt-[env(safe-area-inset-top)] border-b border-slate-200 bg-white/95 px-2 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 print:hidden">
         <div className="flex items-center gap-2 px-2 py-2 font-extrabold text-marque-700 dark:text-marque-500">
           <Receipt className="h-7 w-7" aria-hidden />
           <span className="hidden text-lg lg:inline">GustoSys</span>

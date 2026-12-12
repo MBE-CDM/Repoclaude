@@ -1,10 +1,10 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { ajouterJours, debutJourParis, formatDecimal, formatDateHeure, formatTaux } from '@gustosys/shared';
 import { canonique, sha256, signerHmac, verifierChaine } from '@gustosys/shared/hash';
 import { config } from '../../config';
 import { prisma } from '../../db';
 import { versCsv } from '../../lib/csv';
+import { HttpError } from '../../lib/erreurs';
+import { ecrireFichier, lireFichier } from '../../lib/upload';
 import { contenuAudit } from '../../lib/audit';
 import { contenuTicket } from '../caisse/service';
 import { contenuCloture } from '../cloture/service';
@@ -48,12 +48,11 @@ export async function creerArchive(du: string, au: string, utilisateurId: number
       formatDecimal(l.prixUnitaireTtcCents), formatTaux(l.tauxBp), formatDecimal(l.totalHtCents), formatDecimal(l.totalTvaCents), formatDecimal(l.totalTtcCents), t.hash,
     ])),
   );
-  fs.mkdirSync(config.dossierArchives, { recursive: true });
   const base = `archive_${du}_${au}_${Date.now()}`;
   const fichierJson = `${base}.json`;
   const fichierCsv = `${base}.csv`;
-  fs.writeFileSync(path.join(config.dossierArchives, fichierJson), json);
-  fs.writeFileSync(path.join(config.dossierArchives, fichierCsv), csv);
+  await ecrireFichier(fichierJson, 'ARCHIVE', 'application/json; charset=utf-8', json);
+  await ecrireFichier(fichierCsv, 'ARCHIVE', 'text/csv; charset=utf-8', csv);
   const manifeste = {
     periode: { du, au },
     fichiers: [{ nom: fichierJson, sha256: sha256(json) }, { nom: fichierCsv, sha256: sha256(csv) }],
@@ -67,16 +66,22 @@ export async function creerArchive(du: string, au: string, utilisateurId: number
   const empreinte = sha256(canonique(manifeste));
   const signature = signerHmac(config.archiveSecret, empreinte);
   const fichierSig = `${base}.signature.json`;
-  fs.writeFileSync(path.join(config.dossierArchives, fichierSig), JSON.stringify({ ...manifeste, empreinte, signature }, null, 2));
+  await ecrireFichier(fichierSig, 'ARCHIVE', 'application/json; charset=utf-8', JSON.stringify({ ...manifeste, empreinte, signature }, null, 2));
   const archive = await prisma.archiveExport.create({ data: { periodeDebut: du, periodeFin: au, fichier: base, sha256: empreinte, signature, utilisateurId } });
   return { archive, fichiers: [fichierJson, fichierCsv, fichierSig] };
 }
 
 /** Vérifie qu'une archive n'a pas été modifiée depuis sa création. */
-export function verifierArchive(base: string) {
-  const sig = JSON.parse(fs.readFileSync(path.join(config.dossierArchives, `${base}.signature.json`), 'utf8'));
+export async function verifierArchive(base: string) {
+  const lire = async (nom: string) => {
+    const f = await lireFichier(nom, 'ARCHIVE');
+    if (!f) throw new HttpError(404, `Fichier d’archive introuvable : ${nom}`);
+    return Buffer.from(f.contenu).toString('utf8');
+  };
+  const sig = JSON.parse(await lire(`${base}.signature.json`));
   const { empreinte, signature, ...manifeste } = sig;
-  const fichiersOk = manifeste.fichiers.every((f: { nom: string; sha256: string }) => sha256(fs.readFileSync(path.join(config.dossierArchives, f.nom), 'utf8')) === f.sha256);
+  let fichiersOk = true;
+  for (const f of manifeste.fichiers as { nom: string; sha256: string }[]) if (sha256(await lire(f.nom)) !== f.sha256) fichiersOk = false;
   const empreinteOk = sha256(canonique(manifeste)) === empreinte;
   const signatureOk = signerHmac(config.archiveSecret, empreinte) === signature;
   return { valide: fichiersOk && empreinteOk && signatureOk, fichiersOk, empreinteOk, signatureOk };

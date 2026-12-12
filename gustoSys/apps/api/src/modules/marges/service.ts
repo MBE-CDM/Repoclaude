@@ -33,6 +33,7 @@ export async function margesProduits(du: string, au: string) {
         categorie: p.categorie,
         estFormule: p.estFormule,
         actif: p.actif,
+        tauxBp: p.tvaSurPlaceBp,
         ...p.marge,
         quantite: v.quantite,
         caHtCents: v.caHtCents,

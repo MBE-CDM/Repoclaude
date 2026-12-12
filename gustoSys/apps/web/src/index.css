@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply antialiased; overscroll-behavior: none; }
+  input, select, textarea { @apply text-base; }
+}
+
+@layer components {
+  .carte { @apply rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800; }
+  .champ { @apply min-h-tactile w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none focus:border-marque-600 focus:ring-2 focus:ring-marque-600/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100; }
+  .etiquette { @apply mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300; }
+  .tableau { @apply w-full text-left text-sm; }
+  .tableau th { @apply sticky top-0 bg-slate-50 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300; }
+  .tableau td { @apply border-t border-slate-100 px-3 py-2 dark:border-slate-800; }
+  .chiffre { font-variant-numeric: tabular-nums; }
+}
+
+/* Impression : seule la zone ticket est imprimée, au format 80 mm. */
+#zone-impression { display: none; }
+@media print {
+  @page { size: 80mm auto; margin: 0; }
+  html, body { background: #fff !important; }
+  #root { display: none !important; }
+  #zone-impression { display: block !important; }
+}
+
+/* Palette graphique (palette de référence validée, ordre fixe ; mode sombre sélectionné, pas inversé). */
+:root {
+  --serie-1: #257de0;
+  --serie-2: #f47230;
+  --serie-3: #00b894;
+  --graph-texte: #191919;
+  --graph-texte-2: #666666;
+  --graph-grille: #e7e7e7;
+  --graph-surface: #ffffff;
+  --statut-bon: #0aac23;
+  --statut-alerte: #fbb315;
+  --statut-critique: #dc3c3d;
+}
+.dark {
+  --serie-1: #338ced;
+  --serie-2: #e76624;
+  --serie-3: #00a888;
+  --graph-texte: #efefef;
+  --graph-texte-2: #9c9c9c;
+  --graph-grille: #303030;
+  --graph-surface: #0f172a;
+}

@@ -19,7 +19,7 @@ Caisse enregistreuse web pour un snack (pizzas, sandwichs, tacos). Elle tourne s
 ### Tester tout de suite (en ligne, iPhone compris)
 
 L'application est déployée sur Vercel (base PostgreSQL Neon instantanée, région us-east-2, fonctions à Washington `iad1`) :
-**https://gustosys.vercel.app**
+**https://gustosys-mbe7.vercel.app**
 
 Sur iPhone :
 1. Ouvrez le lien dans **Safari** (pas Chrome : seule l'installation depuis Safari donne une vraie application plein écran).

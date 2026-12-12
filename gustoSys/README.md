@@ -18,7 +18,7 @@ Caisse enregistreuse web pour un snack (pizzas, sandwichs, tacos). Elle tourne s
 
 ### Tester tout de suite (en ligne, iPhone compris)
 
-L'application est déployée sur Vercel (base PostgreSQL Neon, région Francfort, fonctions à Paris) :
+L'application est déployée sur Vercel (base PostgreSQL Neon instantanée, région us-east-2, fonctions à Washington `iad1`) :
 **https://gustosys.vercel.app**
 
 Sur iPhone :
@@ -72,12 +72,12 @@ npm run dev
 ## Déploiement (GitHub → Vercel → Neon)
 
 - Le projet Vercel **gustosys** est relié au dépôt GitHub, dossier racine `gustoSys`. Chaque push déclenche un déploiement : branche `main` en production, autres branches en préversion.
-- La base **Neon** est connectée au projet par l'intégration Vercel (onglet *Storage*). Elle fournit `DATABASE_URL` (connexion poolée, utilisée par l'application) et `DATABASE_URL_UNPOOLED` (connexion directe, utilisée par les migrations).
+- La base **Neon** de démonstration a été créée par *neon.new* (base instantanée, supprimée au bout de 72 h si elle n'est pas réclamée via son lien de réclamation). Pour une base durable, connectez Neon au projet par l'intégration Vercel (onglet *Storage*, région Francfort), puis remettez `"regions": ["fra1"]` dans `vercel.json` : les fonctions doivent être dans la même région que la base. L'intégration fournit `DATABASE_URL` (connexion poolée, utilisée par l'application) et `DATABASE_URL_UNPOOLED` (connexion directe, utilisée par les migrations).
 - Secrets du projet Vercel, générés aléatoirement et chiffrés : `JWT_SECRET`, `PIN_PEPPER`, `ARCHIVE_SECRET`, `SEED_SECRET`. En production, l'API refuse de démarrer si l'un des trois premiers manque.
 - `npm run vercel-build` (`scripts/vercel-build.mjs`) produit la sortie *Build Output API* :
   1. `prisma generate` puis `prisma migrate deploy` (migrations appliquées automatiquement) ;
   2. build Vite de la PWA → fichiers statiques servis par le CDN ;
-  3. API Express empaquetée par esbuild en **une fonction** (`/api/*`, région `fra1`), ses dépendances natives (moteur Prisma, polices pdfkit) étant tracées par `@vercel/nft`.
+  3. API Express empaquetée par esbuild en **une fonction** (`/api/*`, région de `vercel.json`), ses dépendances natives (moteur Prisma, polices pdfkit) étant tracées par `@vercel/nft`.
 - **Jeu de démonstration en production** : `POST /api/interne/initialiser-demo` avec l'en-tête `X-Seed-Secret: <SEED_SECRET>`. La route ne fonctionne que si la base est **vide** : elle ne peut jamais effacer de données. Sans `SEED_SECRET`, elle n'existe pas (404).
 
 Adaptations au serverless :

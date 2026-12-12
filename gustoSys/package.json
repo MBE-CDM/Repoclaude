@@ -1,0 +1,30 @@
+{
+  "name": "gustosys",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GustoSys — caisse enregistreuse et back-office pour snack (pizzas, sandwichs, tacos)",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run db:prepare --silent && concurrently -k -n api,web -c blue,green \"npm run dev -w @gustosys/api\" \"npm run dev -w @gustosys/web\"",
+    "db:prepare": "npm run db:prepare -w @gustosys/api",
+    "db:migrate": "npm run db:migrate -w @gustosys/api",
+    "db:seed": "npm run db:seed -w @gustosys/api",
+    "db:reset": "npm run db:reset -w @gustosys/api",
+    "build": "npm run build -w @gustosys/web && npm run build -w @gustosys/api",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

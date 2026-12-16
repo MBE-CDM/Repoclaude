@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { MODULES } from '@/data/modules';
 import type { Lesson, Module, QuizQuestion, Track } from '@/data/types';
 import { persistStorage } from '@/store/storage';
+import { purchasesAvailable } from './purchases';
 import { supabase } from './supabase';
 
 /** Lignes de la base (voir supabase/migrations/0001_init.sql). */
@@ -126,6 +127,11 @@ export function findLesson(modules: Module[], lessonId: string) {
   return null;
 }
 
+/**
+ * Un module payant n'est verrouillé que si l'abonnement peut réellement être acheté.
+ * Sans achats configurés (RevenueCat sur mobile, CMI sur le web), aucune offre n'est affichée :
+ * les stores refusent une offre inutilisable.
+ */
 export function isLocked(m: Module, isPremium: boolean) {
-  return !m.isFree && !isPremium;
+  return !m.isFree && !isPremium && purchasesAvailable();
 }

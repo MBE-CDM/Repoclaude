@@ -14,7 +14,7 @@
     },
     "ios": {
       "bundleIdentifier": "ma.boursemaroc.academie",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false

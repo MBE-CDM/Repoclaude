@@ -7,6 +7,7 @@ import { SECURITIES } from '@/data/securities';
 import { deleteAccount, signOut, useIsAdmin, useSession } from '@/lib/auth';
 import { exportCertificate, issueCertificate } from '@/lib/certificate';
 import { useContent } from '@/lib/content';
+import { purchasesAvailable } from '@/lib/purchases';
 import { askPermission, cancelDailyReminder, scheduleDailyReminder } from '@/lib/notifications';
 import { BADGES, displayedStreak, levelFor, localDay, type BadgeContext } from '@/logic/gamification';
 import { usePortfolio } from '@/store/portfolio';
@@ -145,7 +146,7 @@ export default function Profil() {
             </Card>
           </FadeIn>
 
-          {!settings.isPremium && (
+          {!settings.isPremium && purchasesAvailable() && (
             <FadeIn delay={90}>
               <Pressable accessibilityRole="button" onPress={() => router.push('/abonnement')} style={[styles.premium, { backgroundColor: c.navy }]}>
                 <View style={{ flex: 1, gap: 2 }}>

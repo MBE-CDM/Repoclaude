@@ -3,3 +3,4 @@ node_modules
 public/images/seed
 prisma/migrations
 *.md
+boursemaroc-academie

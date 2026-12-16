@@ -1,0 +1,15 @@
+# Configuration locale Supabase (supabase start). Les secrets se définissent avec « supabase secrets set ».
+project_id = "boursemaroc-academie"
+
+[auth]
+site_url = "https://boursemaroc-academie.vercel.app"
+additional_redirect_urls = ["boursemaroc://connexion", "http://localhost:8081/connexion"]
+
+[auth.email]
+enable_signup = true
+
+[functions.cmi-callback]
+verify_jwt = false
+
+[functions.revenuecat-webhook]
+verify_jwt = false

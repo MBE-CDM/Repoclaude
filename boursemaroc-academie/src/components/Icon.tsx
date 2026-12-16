@@ -1,8 +1,12 @@
+import { Platform } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type IconName =
   | 'next' | 'book' | 'chart' | 'search' | 'user' | 'back' | 'close' | 'download' | 'check' | 'flame' | 'star'
   | 'lock' | 'play' | 'medal' | 'plus' | 'minus' | 'bell' | 'shield' | 'trophy' | 'logout' | 'settings' | 'edit' | 'trash';
+
+/** Icône décorative, ignorée par les lecteurs d'écran (props natives sur mobile, aria-hidden sur le web). */
+const hidden = Platform.OS === 'web' ? ({ 'aria-hidden': true } as object) : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const };
 
 /** Icônes au trait, dessinées en SVG (pas d'emoji). */
 export function Icon({ name, size = 22, color = '#0F1B2D', strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
@@ -33,7 +37,7 @@ export function Icon({ name, size = 22, color = '#0F1B2D', strokeWidth = 2 }: { 
     trash: <Path {...p} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
   };
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...hidden}>
       {paths[name]}
     </Svg>
   );

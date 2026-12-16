@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 
 /** Courbe simple d'une série de cours. `support` trace une ligne horizontale pédagogique. */
@@ -12,7 +13,8 @@ export function Sparkline({ data, width, height, color, support, supportColor = 
   const y = (v: number) => height - 6 - ((v - min) / span) * (height - 12);
   const d = data.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
   return (
-    <Svg width={width} height={height} accessibilityRole="image" accessibilityLabel={label}>
+    <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ width, height }}>
+    <Svg width={width} height={height}>
       {support !== undefined && (
         <>
           <Line x1={0} x2={width} y1={y(support)} y2={y(support)} stroke={supportColor} strokeDasharray="5 4" />
@@ -21,5 +23,6 @@ export function Sparkline({ data, width, height, color, support, supportColor = 
       )}
       <Path d={d} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" />
     </Svg>
+    </View>
   );
 }

@@ -28,7 +28,7 @@ export default function Ordre() {
   const { ticker } = useLocalSearchParams<{ ticker: string }>();
   const back = () => goBack('/simulateur');
   const { c } = useTheme();
-  const { width } = useWindowDimensions();
+  const width = Math.min(useWindowDimensions().width, 760);
   const sec = SECURITIES.find((s) => s.ticker === ticker);
   const prices = useLivePrices();
   const { history, change } = useHistory(ticker ?? '', 90);

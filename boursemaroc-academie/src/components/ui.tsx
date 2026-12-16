@@ -27,7 +27,8 @@ export function Screen({ children, edges = ['top'], style }: { children: ReactNo
   const { c } = useTheme();
   return (
     <SafeAreaView edges={edges} style={[{ flex: 1, backgroundColor: c.bg }, style]}>
-      {children}
+      {/* Sur iPad et grand écran, le contenu garde une largeur de lecture confortable, centrée. */}
+      <View style={styles.column}>{children}</View>
     </SafeAreaView>
   );
 }
@@ -140,6 +141,7 @@ export function Row({ children, gap = 8, style }: { children: ReactNode; gap?: n
 }
 
 const styles = StyleSheet.create({
+  column: { flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' },
   btn: { minHeight: 50, borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

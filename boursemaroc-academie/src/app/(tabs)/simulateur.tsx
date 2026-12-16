@@ -15,7 +15,7 @@ const pct = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n * 100).toLocaleS
 
 export default function Simulateur() {
   const { c } = useTheme();
-  const { width } = useWindowDimensions();
+  const width = Math.min(useWindowDimensions().width, 760);
   const prices = useLivePrices();
   const { cash, positions, orders } = usePortfolio();
   const v = valuation({ cash, positions, orders }, prices);

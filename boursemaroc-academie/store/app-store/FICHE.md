@@ -63,8 +63,8 @@ Les deux pages doivent être **en ligne** avant la soumission (version web de l'
 
 Dossier `captures-6.9/` : 7 captures 1320 × 2868 (iPhone 6,9 pouces), dans l'ordre d'affichage.
 Apple réutilise automatiquement ce format pour les autres tailles d'iPhone.
-L'iPad est désactivé (`"supportsTablet": false` dans app.json) : aucune capture iPad n'est demandée.
-L'app reste installable sur iPad en mode iPhone.
+L'app est aussi disponible sur iPad : dossier `captures-ipad-13/`, 7 captures 2064 × 2752
+(iPad 13 pouces), à déposer dans la rubrique iPad de la fiche.
 
 ## Classement par âge
 

@@ -37,7 +37,7 @@ export default function Onboarding() {
 
   return (
     <View style={styles.root}>
-      <Image source={require('../../assets/images/onboarding.jpg')} style={styles.photo} contentFit="cover" accessibilityLabel="Écrans et tablette affichant des graphiques boursiers" />
+      <Image source={require('../../assets/images/onboarding.jpg')} style={styles.photo} contentFit="cover" accessibilityLabel="Écran affichant des cours boursiers lumineux" />
       {/* Fondu progressif : la photo reste bien visible en haut, le texte reste lisible en bas. */}
       <Svg style={styles.shade} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 1 1">
         <Defs>
@@ -89,7 +89,7 @@ export default function Onboarding() {
             label={last ? 'J’ai compris, créer mon compte' : 'Suivant'}
             onPress={() => (last ? router.push('/connexion') : setStep(step + 1))}
           />
-          <Txt variant="caption" color="#8EA3C0" style={{ textAlign: 'center' }}>Photo : Jakub Żerdzicki sur Unsplash</Txt>
+          <Txt variant="caption" color="#8EA3C0" style={{ textAlign: 'center' }}>Photo : Aedrian Salazar sur Unsplash</Txt>
         </Animated.View>
       </SafeAreaView>
     </View>

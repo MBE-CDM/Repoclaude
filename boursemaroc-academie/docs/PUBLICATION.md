@@ -89,8 +89,8 @@ iOS) et `assets/images/android-icon-*.png`.
 1. Apple Developer Program (99 $/an) sur developer.apple.com, en tant qu'organisation (numéro
    D-U-N-S) : recommandé pour une app de finance.
 2. Dans App Store Connect › Apps › « + » : nom, langue principale français, bundle ID
-   `ma.boursemaroc.academie`, SKU libre. Notez l'**Apple ID** de l'app et mettez-le dans
-   `eas.json` (`submit.production.ios.ascAppId`).
+   `ma.boursemaroc.academie`, SKU libre. `eas submit` retrouve l'app tout seul par son bundle ID
+   (sinon, ajoutez `submit.production.ios.ascAppId` dans `eas.json`).
 3. Sign in with Apple : activé automatiquement par `usesAppleSignIn` ; configurez le fournisseur
    Apple dans Supabase (Services ID, clé .p8).
 4. Build et envoi :

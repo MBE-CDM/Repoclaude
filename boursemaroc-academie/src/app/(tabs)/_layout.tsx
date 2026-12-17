@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
+import { useIntro } from '@/store/intro';
 import { useSettings } from '@/store/settings';
 import { fonts, useTheme } from '@/theme';
 
@@ -23,8 +24,9 @@ export default function TabsLayout() {
   const { c } = useTheme();
   const hydrated = useSettingsHydrated();
   const onboardingDone = useSettings((s) => s.onboardingDone);
+  const introSeen = useIntro((s) => s.seen);
   if (!hydrated) return null;
-  if (!onboardingDone) return <Redirect href="/onboarding" />;
+  if (!onboardingDone || !introSeen) return <Redirect href="/onboarding" />;
   return (
     <Tabs
       screenOptions={{

@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 import { Button, IconButton, Row, Screen, Txt } from '@/components/ui';
 import { sendMagicLink, signInWithProvider, useSession } from '@/lib/auth';
 import { hasBackend } from '@/lib/supabase';
+import { useIntro } from '@/store/intro';
 import { useSettings } from '@/store/settings';
 import { fonts, useTheme } from '@/theme';
 import { goBack } from '@/lib/nav';
@@ -33,6 +34,7 @@ export default function Connexion() {
 
   const finish = () => {
     set({ onboardingDone: true });
+    useIntro.getState().markSeen();
     router.replace('/(tabs)');
   };
 
@@ -53,6 +55,7 @@ export default function Connexion() {
   useEffect(() => {
     if (session) {
       set({ onboardingDone: true, disclaimerAccepted: true });
+      useIntro.getState().markSeen();
       router.replace('/(tabs)');
     }
   }, [session, set]);

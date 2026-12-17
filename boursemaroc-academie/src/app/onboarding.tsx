@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Icon } from '@/components/Icon';
 import { Button, Txt } from '@/components/ui';
+import { useIntro } from '@/store/intro';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme';
 
@@ -35,9 +36,10 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const s = STEPS[step];
   const last = step === STEPS.length - 1;
-  // Introduction revue depuis le Profil : on retourne directement dans l'application.
+  // Déjà inscrit : l'introduction s'affiche à chaque lancement, puis mène directement à l'application.
   const returning = useSettings((st) => st.onboardingDone);
   const enter = () => {
+    useIntro.getState().markSeen();
     router.replace('/(tabs)');
   };
 

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Icon } from '@/components/Icon';
 import { Button, Txt } from '@/components/ui';
+import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme';
 
 const STEPS = [
@@ -34,6 +35,11 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const s = STEPS[step];
   const last = step === STEPS.length - 1;
+  // Introduction revue depuis le Profil : on retourne directement dans l'application.
+  const returning = useSettings((st) => st.onboardingDone);
+  const enter = () => {
+    router.replace('/(tabs)');
+  };
 
   return (
     <View style={styles.root}>
@@ -59,7 +65,7 @@ export default function Onboarding() {
             </Txt>
           </View>
           {!last && (
-            <Pressable accessibilityRole="button" onPress={() => setStep(STEPS.length - 1)} style={styles.skip}>
+            <Pressable accessibilityRole="button" onPress={() => (returning ? enter() : setStep(STEPS.length - 1))} style={styles.skip}>
               <Txt variant="small" color="#FFFFFF">Passer</Txt>
             </Pressable>
           )}
@@ -86,8 +92,8 @@ export default function Onboarding() {
           </View>
           <Button
             kind="light"
-            label={last ? 'J’ai compris, créer mon compte' : 'Suivant'}
-            onPress={() => (last ? router.push('/connexion') : setStep(step + 1))}
+            label={last ? (returning ? 'Entrer dans l’application' : 'J’ai compris, créer mon compte') : 'Suivant'}
+            onPress={() => (last ? (returning ? enter() : router.push('/connexion')) : setStep(step + 1))}
           />
           <Txt variant="caption" color="#8EA3C0" style={{ textAlign: 'center' }}>Photo : Aedrian Salazar sur Unsplash</Txt>
         </Animated.View>

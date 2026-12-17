@@ -232,6 +232,7 @@ export default function Profil() {
             <Item icon="shield" label="Politique de confidentialité (loi 09-08)" onPress={() => router.push('/legal/confidentialite')} />
             <Item icon="shield" label="Avertissement : contenu éducatif" onPress={() => router.push('/legal/avertissement')} />
             <Item icon="book" label="Conditions d'utilisation" onPress={() => router.push('/legal/conditions')} />
+            <Item icon="play" label="Revoir l'introduction" onPress={() => router.push('/onboarding')} />
             <Item
               icon="trash"
               label="Effacer ma progression sur cet appareil"

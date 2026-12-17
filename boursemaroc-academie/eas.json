@@ -23,6 +23,9 @@
       "android": {
         "serviceAccountKeyPath": "./secrets/google-play-service-account.json",
         "track": "internal"
+      },
+      "ios": {
+        "ascAppId": "6848395290"
       }
     }
   }

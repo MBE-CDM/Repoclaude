@@ -46,6 +46,92 @@ iOS) et `assets/images/android-icon-*.png`.
 3. Webhook RevenueCat → `https://<ref>.functions.supabase.co/revenuecat-webhook`, en-tête
    Authorization = `Bearer <REVENUECAT_WEBHOOK_AUTH>`.
 4. L'identifiant utilisateur RevenueCat est l'UUID Supabase (passé par `initPurchases`).
+5. Dans l'app (la version 1 est publiée sans achats intégrés) :
+   ```bash
+   npx expo install react-native-purchases
+   ```
+   puis remplacez `src/lib/purchases.ts` par l'implémentation ci-dessous, et ajoutez les clés
+   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` / `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` dans EAS. L'offre Premium
+   réapparaît automatiquement. Si le build iOS échoue sur les « pods », relancez avec `--clear-cache`.
+
+<details><summary>src/lib/purchases.ts avec RevenueCat</summary>
+
+```ts
+import { Platform } from 'react-native';
+import Purchases, { type PurchasesPackage } from 'react-native-purchases';
+import { useSettings } from '@/store/settings';
+
+/** Identifiant du droit d'accès configuré dans RevenueCat. */
+export const ENTITLEMENT = 'premium';
+
+export interface Plan {
+  id: string;
+  label: string;
+  price: string;
+  period: 'mensuel' | 'annuel';
+  raw?: PurchasesPackage;
+}
+
+let configured = false;
+
+function apiKey() {
+  return Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
+}
+
+export function purchasesAvailable(): boolean {
+  const k = apiKey();
+  return !!k && !k.endsWith('REMPLACER');
+}
+
+export async function initPurchases(userId?: string) {
+  if (configured || !purchasesAvailable()) return;
+  Purchases.configure({ apiKey: apiKey()!, appUserID: userId });
+  configured = true;
+  await refreshEntitlement();
+}
+
+export async function refreshEntitlement() {
+  if (!configured) return;
+  const info = await Purchases.getCustomerInfo();
+  useSettings.getState().set({ isPremium: !!info.entitlements.active[ENTITLEMENT] });
+}
+
+/** Offres Premium définies dans App Store Connect / Google Play Console et regroupées dans RevenueCat. */
+export async function getPlans(): Promise<Plan[]> {
+  if (!configured) return [];
+  const offerings = await Purchases.getOfferings();
+  return (offerings.current?.availablePackages ?? []).map((p) => ({
+    id: p.identifier,
+    label: p.packageType === 'ANNUAL' ? 'Annuel' : 'Mensuel',
+    price: p.product.priceString,
+    period: p.packageType === 'ANNUAL' ? 'annuel' : 'mensuel',
+    raw: p,
+  }));
+}
+
+export async function buy(plan: Plan): Promise<boolean> {
+  if (!plan.raw) return false;
+  try {
+    const { customerInfo } = await Purchases.purchasePackage(plan.raw);
+    const ok = !!customerInfo.entitlements.active[ENTITLEMENT];
+    useSettings.getState().set({ isPremium: ok });
+    return ok;
+  } catch (e) {
+    if ((e as { userCancelled?: boolean }).userCancelled) return false;
+    throw e;
+  }
+}
+
+export async function restore(): Promise<boolean> {
+  if (!configured) return false;
+  const info = await Purchases.restorePurchases();
+  const ok = !!info.entitlements.active[ENTITLEMENT];
+  useSettings.getState().set({ isPremium: ok });
+  return ok;
+}
+```
+
+</details>
 
 > Règle des stores : sur iOS et Android, le contenu numérique se vend **uniquement** par les achats
 > intégrés. Le paiement CMI n'est proposé que sur le web, et l'application mobile ne doit pas

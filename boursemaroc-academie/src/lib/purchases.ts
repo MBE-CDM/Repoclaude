@@ -1,8 +1,13 @@
-import { Platform } from 'react-native';
-import Purchases, { type PurchasesPackage } from 'react-native-purchases';
-import { useSettings } from '@/store/settings';
-
-/** Identifiant du droit d'accès configuré dans RevenueCat. */
+/**
+ * Achats intégrés iOS / Android : désactivés dans la version 1.
+ *
+ * L'offre Premium n'est affichée que si purchasesAvailable() renvoie true. Ici elle renvoie false :
+ * les modules payants s'affichent « Bientôt » et aucune offre inutilisable n'est montrée (règle 2.1).
+ *
+ * Pour ouvrir l'abonnement : `npx expo install react-native-purchases`, puis rétablir l'implémentation
+ * RevenueCat (configure, getOfferings, purchasePackage, restorePurchases) décrite dans docs/PUBLICATION.md,
+ * section « Abonnements ». L'interface ci-dessous reste identique.
+ */
 export const ENTITLEMENT = 'premium';
 
 export interface Plan {
@@ -10,63 +15,24 @@ export interface Plan {
   label: string;
   price: string;
   period: 'mensuel' | 'annuel';
-  raw?: PurchasesPackage;
-}
-
-let configured = false;
-
-function apiKey() {
-  return Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
 }
 
 export function purchasesAvailable(): boolean {
-  const k = apiKey();
-  return !!k && !k.endsWith('REMPLACER');
+  return false;
 }
 
-export async function initPurchases(userId?: string) {
-  if (configured || !purchasesAvailable()) return;
-  Purchases.configure({ apiKey: apiKey()!, appUserID: userId });
-  configured = true;
-  await refreshEntitlement();
-}
+export async function initPurchases(_userId?: string) {}
 
-export async function refreshEntitlement() {
-  if (!configured) return;
-  const info = await Purchases.getCustomerInfo();
-  useSettings.getState().set({ isPremium: !!info.entitlements.active[ENTITLEMENT] });
-}
+export async function refreshEntitlement() {}
 
-/** Offres Premium définies dans App Store Connect / Google Play Console et regroupées dans RevenueCat. */
 export async function getPlans(): Promise<Plan[]> {
-  if (!configured) return [];
-  const offerings = await Purchases.getOfferings();
-  return (offerings.current?.availablePackages ?? []).map((p) => ({
-    id: p.identifier,
-    label: p.packageType === 'ANNUAL' ? 'Annuel' : 'Mensuel',
-    price: p.product.priceString,
-    period: p.packageType === 'ANNUAL' ? 'annuel' : 'mensuel',
-    raw: p,
-  }));
+  return [];
 }
 
-export async function buy(plan: Plan): Promise<boolean> {
-  if (!plan.raw) return false;
-  try {
-    const { customerInfo } = await Purchases.purchasePackage(plan.raw);
-    const ok = !!customerInfo.entitlements.active[ENTITLEMENT];
-    useSettings.getState().set({ isPremium: ok });
-    return ok;
-  } catch (e) {
-    if ((e as { userCancelled?: boolean }).userCancelled) return false;
-    throw e;
-  }
+export async function buy(_plan: Plan): Promise<boolean> {
+  return false;
 }
 
 export async function restore(): Promise<boolean> {
-  if (!configured) return false;
-  const info = await Purchases.restorePurchases();
-  const ok = !!info.entitlements.active[ENTITLEMENT];
-  useSettings.getState().set({ isPremium: ok });
-  return ok;
+  return false;
 }

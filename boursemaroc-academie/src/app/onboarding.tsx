@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Icon } from '@/components/Icon';
 import { Button, Txt } from '@/components/ui';
 import { fonts } from '@/theme';
@@ -37,7 +38,18 @@ export default function Onboarding() {
   return (
     <View style={styles.root}>
       <Image source={require('../../assets/images/onboarding.jpg')} style={styles.photo} contentFit="cover" accessibilityLabel="Écrans et tablette affichant des graphiques boursiers" />
-      <View style={styles.shade} />
+      {/* Fondu progressif : la photo reste bien visible en haut, le texte reste lisible en bas. */}
+      <Svg style={styles.shade} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 1 1">
+        <Defs>
+          <LinearGradient id="fondu" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#0F2A4A" stopOpacity="0.15" />
+            <Stop offset="0.45" stopColor="#0F2A4A" stopOpacity="0.35" />
+            <Stop offset="0.68" stopColor="#0F2A4A" stopOpacity="0.97" />
+            <Stop offset="1" stopColor="#0F2A4A" stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="1" height="1" fill="url(#fondu)" />
+      </Svg>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         <View style={styles.top}>
           <View style={styles.brand}>
@@ -86,12 +98,12 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0F2A4A' },
-  photo: { position: 'absolute', top: 0, left: 0, right: 0, height: '62%' },
-  shade: { position: 'absolute', left: 0, right: 0, top: '32%', bottom: 0, backgroundColor: '#0F2A4A', opacity: 0.94 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8 },
+  photo: { position: 'absolute', top: 0, left: 0, right: 0, height: '70%' },
+  shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, width: '100%', maxWidth: 760, alignSelf: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(15,42,74,0.85)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   skip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(15,42,74,0.85)' },
-  panel: { paddingHorizontal: 24, paddingBottom: 12, gap: 14 },
+  panel: { paddingHorizontal: 24, paddingBottom: 12, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' },
   kicker: { alignSelf: 'flex-start', backgroundColor: '#D62839', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
   stats: { flexDirection: 'row', gap: 8 },
   stat: { flex: 1, backgroundColor: '#163C80', borderRadius: 12, padding: 10, gap: 2 },

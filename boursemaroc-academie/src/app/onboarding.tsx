@@ -42,10 +42,10 @@ export default function Onboarding() {
       <Svg style={styles.shade} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 1 1">
         <Defs>
           <LinearGradient id="fondu" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#0F2A4A" stopOpacity="0.15" />
-            <Stop offset="0.45" stopColor="#0F2A4A" stopOpacity="0.35" />
-            <Stop offset="0.68" stopColor="#0F2A4A" stopOpacity="0.97" />
-            <Stop offset="1" stopColor="#0F2A4A" stopOpacity="1" />
+            <Stop offset="0" stopColor="#0F2A4A" stopOpacity="0.25" />
+            <Stop offset="0.35" stopColor="#0F2A4A" stopOpacity="0.4" />
+            <Stop offset="0.6" stopColor="#0F2A4A" stopOpacity="0.72" />
+            <Stop offset="1" stopColor="#0F2A4A" stopOpacity="0.88" />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="1" height="1" fill="url(#fondu)" />
@@ -69,8 +69,8 @@ export default function Onboarding() {
           <View style={styles.kicker}>
             <Txt variant="caption" color="#FFFFFF" style={{ fontFamily: fonts.bold, letterSpacing: 0.6 }}>{s.kicker}</Txt>
           </View>
-          <Txt variant="display" color="#FFFFFF" accessibilityRole="header">{s.title}</Txt>
-          <Txt color="#C9D5E6">{s.text}</Txt>
+          <Txt variant="display" color="#FFFFFF" accessibilityRole="header" style={styles.legible}>{s.title}</Txt>
+          <Txt color="#DCE5F2" style={styles.legible}>{s.text}</Txt>
           <View style={styles.stats}>
             {s.stats.map(([v, l]) => (
               <View key={l} style={styles.stat}>
@@ -98,11 +98,12 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0F2A4A' },
-  photo: { position: 'absolute', top: 0, left: 0, right: 0, height: '70%' },
+  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, width: '100%', maxWidth: 760, alignSelf: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(15,42,74,0.85)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   skip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(15,42,74,0.85)' },
+  legible: { textShadowColor: 'rgba(6,20,42,0.85)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   panel: { paddingHorizontal: 24, paddingBottom: 12, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' },
   kicker: { alignSelf: 'flex-start', backgroundColor: '#D62839', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
   stats: { flexDirection: 'row', gap: 8 },

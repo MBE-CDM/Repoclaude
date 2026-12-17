@@ -53,6 +53,12 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "09d9380c-47d7-4655-bec2-c7a70df5cb44"
+      }
+    },
+    "owner": "mbe1"
   }
 }
